@@ -81,7 +81,8 @@ const DEVICE_KEY = 'depo_sync_device';
 const PAGE_SIZE = 1000;
 const PUSH_CHUNK = 500;
 const PULL_OVERLAP_MS = 15000;   // tarik ulang sedikit ke belakang supaya tidak ada perubahan yang terlewat
-const POLL_INTERVAL_MS = 30000;
+const POLL_INTERVAL_MS = 60000;   // jalur cadangan; perubahan biasanya datang lewat realtime
+const PULL_FULL_ULANG_MS = 120000; // perangkat yang belum terverifikasi tidak boleh menarik semua data lebih sering dari ini
 const INIT_TIMEOUT_MS = 15000;
 const VERIFIED_KEY = 'depo_sync_verified';
 
@@ -411,6 +412,54 @@ function applyFull(rows: RemoteRow[], firstPull: boolean) {
   }
 }
 
+// Versi (updated_at) tiap record yang sudah diterima perangkat ini, supaya tidak diunduh ulang.
+// Tanpa ini, baris yang terakhir berubah ikut terunduh lagi di SETIAP pengecekan (jendela tumpang tindih 15 detik tidak pernah maju
+// selama tidak ada perubahan baru), dan itu menghabiskan kuota data Supabase.
+const sudahDiterima = new Map<string, string>();
+const kunciTerima = (r: { collection: string; id: string }) => r.collection + '/' + r.id;
+let pullFullTerakhirMs = 0;
+
+type RowRingan = Pick<RemoteRow, 'collection' | 'id' | 'deleted' | 'device_id' | 'seq' | 'updated_at'>;
+
+// Tahap 1: daftar perubahan TANPA isi data (sangat kecil). Tahap 2: isi data hanya untuk record yang benar-benar baru
+// bagi perangkat ini dan bukan tulisan perangkat ini sendiri.
+async function fetchIncremental(since: string): Promise<{ rows: RemoteRow[]; maks: string }> {
+  if (!supabase) return { rows: [], maks: since };
+  const ringan: RowRingan[] = [];
+  for (let from = 0; ; from += PAGE_SIZE) {
+    const { data, error } = await supabase.from(TABLE)
+      .select('collection,id,deleted,device_id,seq,updated_at')
+      .gt('updated_at', since).order('updated_at').range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    ringan.push(...((data || []) as RowRingan[]));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+
+  const saya = deviceId();
+  const perlu = new Map<string, string[]>();
+  ringan.forEach(r => {
+    const k = kunciTerima(r);
+    if (sudahDiterima.get(k) === r.updated_at) return;
+    if (r.device_id === saya) { sudahDiterima.set(k, r.updated_at); return; } // tulisan sendiri sudah ada di lokal
+    const daftar = perlu.get(r.collection);
+    if (daftar) daftar.push(r.id); else perlu.set(r.collection, [r.id]);
+  });
+
+  const rows: RemoteRow[] = [];
+  for (const [collection, ids] of Array.from(perlu.entries())) {
+    for (let i = 0; i < ids.length; i += 40) {
+      const { data, error } = await supabase.from(TABLE)
+        .select('collection,id,data,deleted,device_id,seq,updated_at')
+        .eq('collection', collection).in('id', ids.slice(i, i + 40));
+      if (error) throw error;
+      ((data || []) as RemoteRow[]).forEach(r => { rows.push(r); sudahDiterima.set(kunciTerima(r), r.updated_at); });
+    }
+  }
+
+  const maks = maxUpdatedAt(rows, ringan.reduce((m, r) => (r.updated_at > m ? r.updated_at : m), since));
+  return { rows, maks };
+}
+
 async function fetchAll(since?: string): Promise<RemoteRow[]> {
   if (!supabase) return [];
   const rows: RemoteRow[] = [];
@@ -431,7 +480,9 @@ function maxUpdatedAt(rows: RemoteRow[], fallback: string): string {
 
 async function pullFull(): Promise<void> {
   const firstPull = !localStorage.getItem(LAST_PULL_KEY);
+  pullFullTerakhirMs = Date.now();
   const rows = await fetchAll();
+  rows.forEach(r => sudahDiterima.set(kunciTerima(r), r.updated_at));
   applyFull(rows, firstPull);
   localStorage.setItem(LAST_PULL_KEY, maxUpdatedAt(rows, '1970-01-01T00:00:00Z'));
   emitStatus();
@@ -443,11 +494,14 @@ async function pullIncremental(): Promise<void> {
   if (!last) return pullFull();
   // Mode akun: selama perangkat belum terverifikasi, tarik SEMUA data (bukan hanya yang baru). Perangkat yang tadinya
   // tidak diizinkan membaca tidak boleh menganggap dirinya mutakhir setelah izin dibuka.
-  if (AUTH_AKTIF && !perangkatTerverifikasi()) return pullFull();
+  if (AUTH_AKTIF && !perangkatTerverifikasi()) {
+    if (Date.now() - pullFullTerakhirMs < PULL_FULL_ULANG_MS) return;
+    return pullFull();
+  }
   const since = new Date(Date.parse(last) - PULL_OVERLAP_MS).toISOString();
-  const rows = await fetchAll(since);
+  const { rows, maks } = await fetchIncremental(since);
   applyIncremental(rows);
-  localStorage.setItem(LAST_PULL_KEY, maxUpdatedAt(rows, last));
+  localStorage.setItem(LAST_PULL_KEY, maks > last ? maks : last);
 }
 
 async function syncNow(): Promise<void> {
@@ -472,7 +526,10 @@ function startBackgroundSync() {
     .channel('depo_records_changes')
     .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, payload => {
       const row = payload.new as RemoteRow;
-      if (row && row.collection && row.id) applyIncremental([row]);
+      if (row && row.collection && row.id) {
+        if (row.updated_at) sudahDiterima.set(kunciTerima(row), row.updated_at);
+        applyIncremental([row]);
+      }
     })
     .subscribe(status => {
       if (status === 'SUBSCRIBED') {
@@ -483,7 +540,10 @@ function startBackgroundSync() {
       }
     });
 
-  setInterval(syncNow, POLL_INTERVAL_MS);
+  setInterval(() => {
+    if (document.visibilityState === 'hidden') return; // layar mati atau di latar belakang: tunggu sampai dibuka lagi
+    syncNow();
+  }, POLL_INTERVAL_MS);
   window.addEventListener('online', () => syncNow());
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') syncNow();
