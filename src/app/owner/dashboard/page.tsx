@@ -1746,15 +1746,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                           Pengantar: <strong style={{ color: psn.pengantar_id ? 'var(--text-main)' : 'var(--c-amber)' }}>{AppStore.namaPengantar(psn.pengantar_id)}</strong>
                           <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: '6px', padding: '2px 8px', fontSize: '0.72rem' }} onClick={() => setGantiPsn(psn)}>Ganti pengantar</button>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => handleBatalkanPesanan(psn)}
-                          className="btn btn-secondary btn-sm"
-                          style={{ marginTop: '6px', color: 'var(--c-red)', fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                          title="Cancel order: batalkan penjualan dan pengiriman ini"
-                        >
-                          <X size={13} aria-hidden="true" /> Cancel order
-                        </button>
                       </td>
                     </tr>
                   );

@@ -68,11 +68,11 @@ export const TOPIK: Topik[] = [
   },
   {
     id: 'layar', kelompok: 'Dasar', judul: 'Mengenal layar dan menu', peran: SEMUA,
-    ringkas: 'Arti bagian-bagian di bar atas dan menu.',
+    ringkas: 'Arti bagian-bagian di menu dan bar atas.',
     langkah: [
       'Bar atas menampilkan nama depo, status sambungan ("Tersinkron", "Mengirim ..." atau "Offline"), dan untuk kasir/owner tulisan "Kas di Tangan".',
       'Lonceng (untuk owner dan admin) memuat semua pemberitahuan dan permintaan persetujuan. Tekan untuk membuka daftarnya. Angka merah di lonceng dan di menu artinya ada yang perlu Anda kerjakan.',
-      'Menu berisi halaman yang boleh dibuka sesuai peran Anda. Di HP, menu dibuka lewat tombol tiga garis.',
+      'Menu berisi halaman yang boleh dibuka sesuai peran Anda. Di layar lebar (laptop atau tablet besar) menu ada di sisi kiri dan bisa disembunyikan dengan tombol panel di pojok atas menu; untuk memunculkannya lagi tekan tombol panel di kiri atas. Di HP, menu dibuka lewat tombol tiga garis.',
       'Tombol "Mode gelap" di menu mengganti tampilan terang atau gelap, berguna di tempat redup.',
     ],
     tips: [
@@ -593,7 +593,7 @@ export const TOPIK: Topik[] = [
       'Bagian "Perlu tindakan" mengumpulkan yang menunggu keputusan Anda: setoran kasir menunggu diterima, pesanan terlambat, pesanan online baru, selisih kas, dan stok air menipis.',
       'Tab "Ringkasan": rekap penjualan dan laba rugi. Tab "Keuangan": kas, pengeluaran, dan rekap kas. Tab "Staf dan Piutang": hak karyawan dan pelanggan berhutang. Tab "Mesin dan servis": meteran dan jadwal servis. Tab "Riwayat": daftar transaksi dan audit shift.',
     ],
-    tips: ['Tab Riwayat berisi SEMUA transaksi pada periode yang dipilih (selesai di tempat, terkirim, belum terkirim, dibatalkan), jadi angkanya jauh lebih banyak dari kotak "Antaran belum terkirim". Pakai tombol saring Semua, Belum terkirim, Terkirim / selesai, dan Dibatalkan untuk memilah. Antaran yang belum terkirim bisa dibatalkan dari Riwayat lewat tombol Cancel order.',
+    tips: ['Tab Riwayat berisi SEMUA transaksi pada periode yang dipilih (selesai di tempat, terkirim, belum terkirim, dibatalkan), jadi angkanya jauh lebih banyak dari kotak "Antaran belum terkirim". Pakai tombol saring Semua, Belum terkirim, Terkirim / selesai, dan Dibatalkan untuk memilah. Antaran yang belum terkirim dibatalkan dari kotak "Antaran belum terkirim" atau dari halaman kasir; tombol Batalkan di Riwayat hanya untuk pesanan yang sudah terkirim.',
       'Laba bersih = penjualan yang sudah terkirim atau selesai, dikurangi harga pokok air (HPP) dan biaya operasional. Nota pelunasan hutang pelanggan dan pesanan batal tidak dihitung sebagai penjualan. Pesanan yang masih menunggu diantar belum dihitung ke laba (jumlahnya ditampilkan terpisah). Kalau biaya lebih besar dari penjualan, angkanya tampil minus dengan tulisan "Rugi bersih".',
       'Yang BUKAN biaya dan tidak mengurangi laba: pembelian air baku (sudah masuk HPP), kasbon karyawan dan pengembaliannya (itu piutang), pembelian peralatan atau aset (pilih kategori "Beli Peralatan / Aset" saat mencatat pengeluaran), serta membayar hutang toko yang asalnya pinjaman uang (saat mencatat hutang toko pilih "Pinjaman uang"; hutang untuk biaya atau belanja usaha tetap dihitung biaya saat dibayar).',
       'Membatalkan pembelian air baku mengurangi stok air baku dan meteran sebesar liter pembelian itu, dan HPP dihitung ulang. Sebelum membatalkan, aplikasi menampilkan dampaknya ke stok. Kalau stok sekarang lebih kecil dari liter yang dibatalkan, stok menjadi 0 dan perlu disesuaikan.',

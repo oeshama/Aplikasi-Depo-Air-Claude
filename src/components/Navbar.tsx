@@ -13,7 +13,7 @@ import NotifikasiPushTombol from '@/components/NotifikasiPushTombol';
 import NotifikasiPanel from '@/components/NotifikasiPanel';
 import { 
   Droplets, ShoppingCart, Users, Package, MapPin, 
-  LayoutDashboard, Truck, LogOut, UserCheck, Receipt, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3
+  LayoutDashboard, Truck, LogOut, UserCheck, Receipt, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { getTheme, setTheme, Theme } from '@/lib/theme';
 
@@ -76,6 +76,18 @@ export default function Navbar() {
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({ mode: 'local', pending: 0 });
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
   const [theme, setThemeState] = useState<Theme>('light');
+  // Menu samping di layar lebar bisa disembunyikan; pilihan diingat di perangkat ini
+  const [menuTersembunyi, setMenuTersembunyi] = useState<boolean>(false);
+  useEffect(() => {
+    try { setMenuTersembunyi(localStorage.getItem('depo_menu_tersembunyi') === '1'); } catch { /* abaikan */ }
+  }, []);
+  useEffect(() => {
+    document.documentElement.setAttribute('data-menu', menuTersembunyi ? 'tutup' : 'buka');
+  }, [menuTersembunyi]);
+  const ubahMenuSamping = (sembunyi: boolean) => {
+    setMenuTersembunyi(sembunyi);
+    try { localStorage.setItem('depo_menu_tersembunyi', sembunyi ? '1' : '0'); } catch { /* abaikan */ }
+  };
 
   useEffect(() => {
     setThemeState(getTheme());
@@ -203,6 +215,15 @@ export default function Navbar() {
     : `Offline${syncStatus.pending > 0 ? ` (${syncStatus.pending} antre)` : ''}`;
 
   return (
+    <>
+    <button
+      type="button"
+      className="icon-btn nav-buka-samping no-print"
+      aria-label="Tampilkan menu samping"
+      onClick={() => ubahMenuSamping(false)}
+    >
+      <PanelLeftOpen size={20} aria-hidden="true" />
+    </button>
     <nav className="glass-card app-nav no-print" aria-label="Menu utama">
       <div className="nav-top">
         <Link href="/" className="nav-brand">
@@ -275,6 +296,15 @@ export default function Navbar() {
               )}
             </button>
           )}
+
+          <button
+            type="button"
+            className="icon-btn nav-tutup-samping"
+            aria-label="Sembunyikan menu samping"
+            onClick={() => ubahMenuSamping(true)}
+          >
+            <PanelLeftClose size={20} aria-hidden="true" />
+          </button>
 
           <button
             type="button"
@@ -445,5 +475,6 @@ export default function Navbar() {
         }}
       />
     </nav>
+    </>
   );
 }

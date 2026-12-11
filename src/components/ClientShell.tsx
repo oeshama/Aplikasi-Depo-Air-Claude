@@ -136,9 +136,11 @@ export default function ClientShell({ children }: { children: React.ReactNode })
       <>
         <a href="#konten-utama" className="skip-link">Lewati ke konten utama</a>
         <Navbar />
-        <main id="konten-utama" tabIndex={-1} style={{ padding: '0 16px 40px 16px', maxWidth: '1280px', margin: '0 auto', outline: 'none' }}>
-          {children}
-        </main>
+        <div className="app-shell">
+          <main id="konten-utama" tabIndex={-1} style={{ padding: '0 16px 40px 16px', maxWidth: '1280px', margin: '0 auto', outline: 'none' }}>
+            {children}
+          </main>
+        </div>
       </>
     );
   }

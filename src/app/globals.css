@@ -572,6 +572,27 @@ option { background: var(--surface-solid); color: var(--text-main); }
   .nav-user { flex-direction: column; align-items: stretch; }
 }
 
+/* Layar lebar: menu menjadi panel di sisi kiri (seperti aplikasi dashboard), konten bergeser ke kanan */
+.nav-tutup-samping, .nav-buka-samping { display: none; }
+@media (min-width: 1024px) {
+  .app-nav {
+    position: fixed; top: 0; left: 0; bottom: 0; width: 264px; margin: 0; padding: 16px 12px;
+    border-radius: 0; overflow-y: auto; z-index: 40; display: flex; flex-direction: column;
+  }
+  .nav-top { flex-wrap: wrap; align-items: flex-start; }
+  .nav-actions { flex-wrap: wrap; }
+  .nav-menu-btn { display: none !important; }
+  .nav-tutup-samping { display: inline-flex; }
+  .nav-panel { flex: 1; flex-direction: column; align-items: stretch; flex-wrap: nowrap; margin-top: 16px; gap: 16px; }
+  .nav-links { flex-direction: column; gap: 4px; }
+  .nav-links .btn { justify-content: flex-start; width: 100%; }
+  .nav-user { flex-direction: column; align-items: stretch; margin-top: auto; padding-top: 12px; border-top: 1px solid var(--glass-border); }
+  .app-shell { padding-left: 264px; }
+  html[data-menu="tutup"] .app-nav { display: none; }
+  html[data-menu="tutup"] .app-shell { padding-left: 0; padding-top: 56px; }
+  html[data-menu="tutup"] .nav-buka-samping { display: inline-flex; position: fixed; top: 12px; left: 12px; z-index: 40; }
+}
+
 /* Ikon berwarna terang (atribut stroke dari lucide) dibuat lebih gelap di tema terang */
 [data-theme="light"] svg[stroke="#38bdf8"] { stroke: #075985; }
 [data-theme="light"] svg[stroke="#34d399"] { stroke: #065f46; }
