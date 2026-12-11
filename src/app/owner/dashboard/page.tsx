@@ -67,6 +67,7 @@ export default function OwnerDashboardPage() {
   const [rincianSampai, setRincianSampai] = useState<string>('');
   const [riwayatPage, setRiwayatPage] = useState<number>(1);
   const [riwayatSearch, setRiwayatSearch] = useState<string>('');
+  const [riwayatStatus, setRiwayatStatus] = useState<'semua' | 'belum' | 'terkirim' | 'batal'>('semua');
   const ITEMS_PER_PAGE_EXPENSE = 8;
   const ITEMS_PER_PAGE_TRANSACTIONS = 10;
 
@@ -802,7 +803,17 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     currentPengeluaranPage * ITEMS_PER_PAGE_EXPENSE
   );
 
+  const grupStatus = (p: Pesanan): 'belum' | 'terkirim' | 'batal' =>
+    p.status_pesanan === 'batal' ? 'batal'
+      : (p.status_pesanan === 'terkirim' || p.status_pesanan === 'selesai') ? 'terkirim' : 'belum';
+  const hitungStatus = {
+    semua: filteredPesanan.length,
+    belum: filteredPesanan.filter(p => grupStatus(p) === 'belum').length,
+    terkirim: filteredPesanan.filter(p => grupStatus(p) === 'terkirim').length,
+    batal: filteredPesanan.filter(p => grupStatus(p) === 'batal').length,
+  };
   const searchFilteredPesanan = filteredPesanan.filter(p => {
+    if (riwayatStatus !== 'semua' && grupStatus(p) !== riwayatStatus) return false;
     if (!riwayatSearch.trim()) return true;
     const q = riwayatSearch.toLowerCase().trim();
     return (
@@ -2436,8 +2447,15 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   <HistoryIcon size={22} color="#38bdf8" /> Riwayat Transaksi POS Terakhir ({periode.toUpperCase()})
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '2px' }}>
-                  Daftar transaksi penjualan air &amp; galon dari mesin kasir POS.
+                  Semua transaksi pada periode ini, termasuk yang sudah terkirim, selesai di tempat, dan dibatalkan. Antaran yang belum terkirim ada di kotak "Antaran belum terkirim" (semua hari).
                 </p>
+                <div role="group" aria-label="Saring status" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
+                  {([['semua', 'Semua'], ['belum', 'Belum terkirim'], ['terkirim', 'Terkirim / selesai'], ['batal', 'Dibatalkan']] as const).map(([k, t]) => (
+                    <button key={k} type="button" className={`btn btn-sm ${riwayatStatus === k ? 'btn-primary' : 'btn-secondary'}`} aria-pressed={riwayatStatus === k} onClick={() => { setRiwayatStatus(k); setRiwayatPage(1); }}>
+                      {t} ({hitungStatus[k]})
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Search Bar */}
@@ -2512,6 +2530,11 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               </span>
                             </td>
                             <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
+                              {(psn.status_pesanan === 'pending' || psn.status_pesanan === 'dijadwalkan' || psn.status_pesanan === 'dalam_perjalanan') && (
+                                <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)', fontSize: '0.75rem', padding: '4px 8px' }} onClick={() => handleBatalkanPesanan(psn)}>
+                                  Cancel order
+                                </button>
+                              )}
                               {(psn.status_pesanan === 'terkirim' || psn.status_pesanan === 'selesai') && psn.tipe_transaksi !== 'pelunasan_hutang' && (
                                 <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)', fontSize: '0.75rem', padding: '4px 8px' }} onClick={() => handleBatalkanTerkirim(psn)} title="Batalkan pesanan ini (dobel atau salah input)">
                                   Batalkan

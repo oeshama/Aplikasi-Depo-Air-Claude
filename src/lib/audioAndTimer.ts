@@ -21,7 +21,9 @@ export function calculateOrderDuration(
   const isCanceled = statusPesanan === 'batal';
 
   const startDate = new Date(createdAt);
-  const endDate = isDelivered && terkirimAt ? new Date(terkirimAt) : new Date();
+  // Penjualan langsung di kasir (selesai tanpa jam kirim) dianggap selesai saat dibuat, bukan "menunggu sampai sekarang"
+  const langsung = isDelivered && !terkirimAt;
+  const endDate = isDelivered && terkirimAt ? new Date(terkirimAt) : langsung ? startDate : new Date();
 
   // Jam Order formatted (HH:mm WIB)
   // Order dari hari sebelumnya diberi keterangan hari/tanggal supaya jelas itu antaran yang terbawa
@@ -39,6 +41,8 @@ export function calculateOrderDuration(
     jamTerkirim = isNaN(d.getTime())
       ? '-'
       : d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+  } else if (langsung) {
+    jamTerkirim = 'Langsung (di tempat)';
   } else if (isCanceled) {
     jamTerkirim = 'Dibatalkan';
   }
