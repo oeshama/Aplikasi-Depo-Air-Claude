@@ -15,6 +15,7 @@ export default function HutangTokoOwnerSheet({ isOpen, onClose }: { isOpen: bool
   const [nominal, setNominal] = useState<number>(0);
   const [tanggal, setTanggal] = useState<string>(AppStore.tanggalHariIni());
   const [catatan, setCatatan] = useState<string>('');
+  const [sifat, setSifat] = useState<'biaya' | 'pinjaman'>('biaya');
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,6 +66,7 @@ export default function HutangTokoOwnerSheet({ isOpen, onClose }: { isOpen: bool
       kasir_id: user.id,
       kasir_nama: user.nama,
       catatan: catatan.trim() || undefined,
+      sifat,
     };
     AppStore.addHutangToko(item);
     alert(`Hutang ${AppStore.formatRupiah(jumlah)} ke ${nama} dicatat. Uang kas tidak berubah sampai hutang ini dibayar.`);
@@ -110,6 +112,13 @@ export default function HutangTokoOwnerSheet({ isOpen, onClose }: { isOpen: bool
         <div className="form-group" style={{ marginTop: '10px' }}>
           <label className="form-label" htmlFor="ht-untuk">Keperluan</label>
           <input id="ht-untuk" type="text" className="form-input" value={peruntukan} onChange={(e) => setPeruntukan(e.target.value)} />
+        </div>
+        <div className="form-group" style={{ marginTop: '10px' }}>
+          <label className="form-label" htmlFor="ht-sifat">Hutang ini untuk apa?</label>
+          <select id="ht-sifat" className="form-select" value={sifat} onChange={(e) => setSifat(e.target.value as 'biaya' | 'pinjaman')}>
+            <option value="biaya">Biaya atau belanja usaha (mis. bensin, beli barang, ditalangi orang lain)</option>
+            <option value="pinjaman">Pinjaman uang (bayarnya bukan biaya, tidak mengurangi laba)</option>
+          </select>
         </div>
         <div className="form-group" style={{ marginTop: '10px' }}>
           <label className="form-label" htmlFor="ht-catatan">Catatan (boleh kosong)</label>

@@ -1952,7 +1952,9 @@ export class AppStore {
       this.savePengaturan({
         ...peng,
         stok_air_baku_saat_ini: Math.max(0, (peng.stok_air_baku_saat_ini || 0) - vol),
-        meteran_air_awal_liter: Math.max(0, (peng.meteran_air_awal_liter ?? 0) - vol)
+        // Meteran dikembalikan sebesar perubahan yang dulu dicatat. Catatan lama dari layar kasir (angka meteran diketik langsung)
+        // tidak menyimpan perubahannya, jadi meterannya dibiarkan.
+        meteran_air_awal_liter: Math.max(0, (peng.meteran_air_awal_liter ?? 0) - (p.meteran_delta_liter !== undefined ? p.meteran_delta_liter : (p.meteran_waktu_diisi_liter !== undefined ? 0 : vol)))
       });
       if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
     }
@@ -1969,6 +1971,22 @@ export class AppStore {
       });
     }
     return p;
+  }
+
+  // Penjelasan dampak pembatalan pengeluaran untuk ditampilkan sebelum owner/kasir memastikan (stok air, hutang toko).
+  static infoBatalPengeluaran(id: string): string {
+    const p = this.getPengeluaran().find(x => x.id === id);
+    if (!p) return '';
+    const baris: string[] = [];
+    if (p.kategori === 'pembelian_air_baku' && (p.volume_air_masuk_liter || 0) > 0) {
+      const vol = Number(p.volume_air_masuk_liter);
+      const stok = this.getPengaturan().stok_air_baku_saat_ini ?? 0;
+      baris.push(`Stok air baku berkurang ${vol.toLocaleString('id-ID')} liter (sekarang ${stok.toLocaleString('id-ID')} liter).`);
+      if (stok < vol) baris.push('PERHATIAN: stok sekarang lebih kecil dari itu, jadi stok akan menjadi 0. Periksa dan sesuaikan stok air baku setelahnya.');
+      baris.push('Harga pokok air (HPP) ikut dihitung ulang.');
+    }
+    if (p.kategori === 'bayar_hutang_toko') baris.push('Hutang toko yang tadi dilunasi kembali menjadi belum lunas.');
+    return baris.join('\n');
   }
 
   // Dipertahankan agar kode lama tetap jalan; sekarang berarti membatalkan, bukan menghapus.
@@ -2028,6 +2046,7 @@ export class AppStore {
       peruntukan: `Pelunasan Hutang Toko - ${target.nama_pihak} (${target.peruntukan})`,
       kategori: 'bayar_hutang_toko',
       hutang_id: target.id,
+      bukan_biaya: target.sifat === 'pinjaman' ? true : undefined,
       karyawan_id: target.karyawan_id,
       karyawan_nama: target.tipe_pihak === 'karyawan' ? target.nama_pihak : undefined,
       tipe_arus_kas: 'keluar',
@@ -2071,6 +2090,7 @@ export class AppStore {
       kasir_id: user.id, kasir_nama: user.nama, catatan: i.catatan?.trim() || undefined,
       nama_vendor_pengirim: i.air ? i.air.vendor.trim() : undefined,
       volume_air_masuk_liter: i.air ? Number(i.air.volume) : undefined,
+      meteran_delta_liter: i.air ? Number(i.air.volume) : undefined,
       harga_perolehan_air: i.air ? Number(i.air.harga) : undefined,
       tips_sopir_pengirim: i.air ? Number(i.air.tips) : undefined
     };

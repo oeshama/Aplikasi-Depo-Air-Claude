@@ -398,6 +398,12 @@ export default function KasirPage() {
       return;
     }
 
+    // Simpan perubahan meteran supaya bisa dikembalikan bila pembelian ini dibatalkan
+    if (kategoriPengeluaran === 'pembelian_air_baku' && volumeAirBaku > 0) {
+      const p0 = AppStore.getPengaturan();
+      const meterBaru = Number(meteranWaktuDiisi) || ((p0.meteran_air_awal_liter ?? 0) + Number(volumeAirBaku));
+      newPengeluaran.meteran_delta_liter = meterBaru - (p0.meteran_air_awal_liter ?? 0);
+    }
     AppStore.addPengeluaran(newPengeluaran);
 
     // Update stok air baku & meteran air saat ini if pembelian_air_baku
@@ -432,6 +438,7 @@ export default function KasirPage() {
   const [selectedHutangKaryawanId, setSelectedHutangKaryawanId] = useState<string>('');
   const [namaOrangKetiga, setNamaOrangKetiga] = useState<string>('');
   const [peruntukanHutangToko, setPeruntukanHutangToko] = useState<string>('');
+  const [sifatHutangToko, setSifatHutangToko] = useState<'biaya' | 'pinjaman'>('biaya');
   const [nominalHutangToko, setNominalHutangToko] = useState<number>(0);
   const [catatanHutangToko, setCatatanHutangToko] = useState<string>('');
 
@@ -483,10 +490,12 @@ export default function KasirPage() {
       status: 'belum_lunas',
       kasir_id: currentUser.id,
       kasir_nama: currentUser.nama,
-      catatan: catatanHutangToko.trim() || undefined
+      catatan: catatanHutangToko.trim() || undefined,
+      sifat: sifatHutangToko
     };
 
     AppStore.addHutangToko(newHutangToko);
+    setSifatHutangToko('biaya');
 
     // Reset form & close modal
     setTipePihakHutang('karyawan');
@@ -2159,6 +2168,7 @@ export default function KasirPage() {
                   <option value="kasbon">Pemberian Kasbon Karyawan</option>
                   <option value="pengembalian_kasbon">Pengembalian / Pelunasan Kasbon Karyawan</option>
                   <option value="bensin">Bensin &amp; BBM Operasional</option>
+                  <option value="pembelian_aset">Beli Peralatan / Aset (tidak masuk biaya laba)</option>
                   {AppStore.kasirBolehBayar('makan') && <option value="konsumsi">Konsumsi / Uang Makan</option>}
                   <option value="lain_lain">Pengeluaran Lain-Lain</option>
                 </select>
@@ -2516,6 +2526,14 @@ export default function KasirPage() {
                   placeholder="Contoh: Talangan Belanja Tutup Galon / DP Servis Mesin" 
                   required 
                 />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label" htmlFor="sifat-hutang-toko">Hutang ini untuk apa?</label>
+                <select id="sifat-hutang-toko" className="form-select" value={sifatHutangToko} onChange={(e) => setSifatHutangToko(e.target.value as 'biaya' | 'pinjaman')}>
+                  <option value="biaya">Biaya atau belanja usaha (mis. bensin, beli barang, ditalangi orang lain)</option>
+                  <option value="pinjaman">Pinjaman uang (bayarnya bukan biaya, tidak mengurangi laba)</option>
+                </select>
               </div>
 
               <div className="form-group">

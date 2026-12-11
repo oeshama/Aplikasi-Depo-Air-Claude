@@ -101,7 +101,7 @@ export async function buatPdfLaporan(d: DataLaporan): Promise<{ blob: Blob; nama
   y += 2;
   const kartu = [
     { t: 'Omzet', v: rp(d.ini.omzet), s: `${teksPerubahan(d.ini.omzet, d.sebelumnya.omzet)} vs ${d.rentang.jenis === 'mingguan' ? 'minggu lalu' : 'bulan lalu'}` },
-    { t: 'Laba bersih', v: rp(d.ini.labaBersih), s: `margin ${d.marginPersen}%` },
+    { t: d.ini.labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih', v: rp(d.ini.labaBersih), s: `margin ${d.marginPersen}%` },
     { t: 'Transaksi', v: angka(d.ini.transaksi), s: `${teksPerubahan(d.ini.transaksi, d.sebelumnya.transaksi)} vs sebelumnya` },
     { t: 'Galon terjual', v: angka(d.ini.galon), s: `${angka(d.ini.liter)} liter` }
   ];
@@ -120,7 +120,7 @@ export async function buatPdfLaporan(d: DataLaporan): Promise<{ blob: Blob; nama
     ['Jumlah transaksi', angka(d.ini.transaksi), angka(d.sebelumnya.transaksi), teksPerubahan(d.ini.transaksi, d.sebelumnya.transaksi)],
     ['Galon terjual', angka(d.ini.galon), angka(d.sebelumnya.galon), teksPerubahan(d.ini.galon, d.sebelumnya.galon)],
     ['Volume terjual (liter)', angka(d.ini.liter), angka(d.sebelumnya.liter), teksPerubahan(d.ini.liter, d.sebelumnya.liter)],
-    ['Laba bersih', rp(d.ini.labaBersih), rp(d.sebelumnya.labaBersih), teksPerubahan(d.ini.labaBersih, d.sebelumnya.labaBersih)]
+    [d.ini.labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih', rp(d.ini.labaBersih), rp(d.sebelumnya.labaBersih), teksPerubahan(d.ini.labaBersih, d.sebelumnya.labaBersih)]
   ];
   tabel(['Ukuran', d.rentang.label, d.sebelumnya.label, 'Perubahan'], baris);
 
@@ -159,13 +159,13 @@ export async function buatPdfLaporan(d: DataLaporan): Promise<{ blob: Blob; nama
   // 2. Laba rugi
   judulBagian('2. Laba rugi');
   tabel(['Komponen', 'Jumlah'], [
-    ['Omzet penjualan', rp(d.ini.omzet)],
-    [`Harga pokok air (${angka(d.ini.liter)} L x ${d.hppPerLiter.toFixed(1).replace('.', ',')}/L${d.hppDiperkirakan ? ', perkiraan' : ''})`, '- ' + rp(d.ini.hpp)],
+    ['Penjualan terkirim atau selesai', rp(d.ini.omzetLaba)],
+    [`Harga pokok air (${angka(d.ini.literHpp)} L x ${d.hppPerLiter.toFixed(1).replace('.', ',')}/L${d.hppDiperkirakan ? ', perkiraan' : ''})`, '- ' + rp(d.ini.hpp)],
     ['Laba kotor', rp(d.labaKotor)],
     ...d.biayaPerKategori.map(b => [b.label, '- ' + rp(b.nominal)]),
-    ['Laba bersih', rp(d.ini.labaBersih)]
+    [d.ini.labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih', rp(d.ini.labaBersih)]
   ], { tebalBarisAkhir: true });
-  catatan('Harga pokok dihitung dari rata-rata biaya pembelian air baku dibagi volume air yang masuk. Pembelian air baku dan pengembalian kasbon tidak dihitung sebagai biaya operasional. Angka sama dengan Dashboard Owner.');
+  catatan('Harga pokok dihitung dari rata-rata biaya pembelian air baku dibagi volume air yang masuk. Tidak dihitung sebagai biaya: pembelian air baku (sudah masuk harga pokok), kasbon karyawan dan pengembaliannya, pembelian peralatan atau aset' + (d.ini.pembelianAset > 0 ? ` (${rp(d.ini.pembelianAset)})` : '') + ', serta pembayaran pinjaman. Nota pelunasan hutang pelanggan tidak dihitung sebagai omzet.' + (d.ini.omzetMenunggu > 0 ? ` Penjualan yang masih menunggu antar (${rp(d.ini.omzetMenunggu)}) belum dihitung ke laba.` : '') + ' Angka sama dengan Dashboard Owner.');
 
   // 3. Uang
   judulBagian('3. Uang');

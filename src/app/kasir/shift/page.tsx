@@ -101,7 +101,8 @@ export default function ShiftKasirPage() {
   const selisih = saldoAktual ? saldoAktual - saldoEkspektasiKas : 0;
 
   const handleDeletePengeluaran = (id: string, peruntukan: string) => {
-    const alasan = window.prompt(`Batalkan pengeluaran "${peruntukan}"?\nUangnya kembali dihitung di laci.\n\nTulis alasan (mis. dobel atau salah catat):`, '');
+    const dampak = AppStore.infoBatalPengeluaran(id);
+    const alasan = window.prompt(`Batalkan pengeluaran "${peruntukan}"?\nUangnya kembali dihitung di laci.${dampak ? '\n\n' + dampak : ''}\n\nTulis alasan (mis. dobel atau salah catat):`, '');
     if (alasan === null) return;
     try {
       AppStore.batalkanPengeluaran(id, alasan);

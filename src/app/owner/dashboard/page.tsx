@@ -9,6 +9,7 @@ import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import KartuTarget from '@/components/KartuTarget';
 import { rentangTerakhirSelesai } from '@/lib/laporan';
 import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, PeriodeTarget, JenisTarget } from '@/lib/target';
+import { hitungLabaRugi, adalahPenjualan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import { 
   LayoutDashboard, TrendingUp, ShoppingBag, AlertTriangle, 
@@ -596,7 +597,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const kurirMembawaUang = saldoKurirList.filter(k => k.saldo > 0);
 
   // Metrics Calculations
-  const totalOmzet = filteredPesanan.reduce((acc, p) => acc + (p?.total_akhir || 0), 0);
+  // Penjualan saja: pesanan batal dan nota pelunasan hutang tidak dihitung (pelunasan hanya menagih penjualan yang sudah dihitung)
+  const totalOmzet = filteredPesanan.filter(adalahPenjualan).reduce((acc, p) => acc + (p?.total_akhir || 0), 0);
   // Tunai langsung + setoran kurir (pesanan antar tunai baru dihitung saat kurir menyetor)
   const totalTunaiMasuk = AppStore.totalTunaiLangsung(filteredPesanan) + totalSetoranPeriode;
 
@@ -643,7 +645,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const pelangganBerhutang = (pesananList || []).length === 0 ? [] : (kontakList || []).filter(k => k && (k.hutang_saat_ini || 0) > 0);
 
   // Total Galon & Volume Air Terjual
-  const totalGalonTerjual = filteredPesanan.reduce((acc, p) => {
+  const totalGalonTerjual = filteredPesanan.filter(adalahPenjualan).reduce((acc, p) => {
     if (!p || !p.items || !Array.isArray(p.items)) return acc;
     const galonQty = p.items
       .filter(item => item && item.nama_produk && item.nama_produk.includes('Galon'))
@@ -651,7 +653,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     return acc + galonQty;
   }, 0);
 
-  const totalLiterTerjual = filteredPesanan.reduce((acc, p) => {
+  const totalLiterTerjual = filteredPesanan.filter(adalahPenjualan).reduce((acc, p) => {
     if (!p || !p.items || !Array.isArray(p.items)) return acc;
     const orderLiter = p.items.reduce((sum, item) => {
       if (!item) return sum;
@@ -740,17 +742,15 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   }
 
   const hppPerLiterFormatted = Number(hppPerLiter.toFixed(1));
-  const totalHppAirTerjual = Math.round(totalLiterTerjual * hppPerLiter);
+  // Laba rugi memakai rumus bersama (src/lib/labaRugi.ts), sama dengan Laporan PDF
+  const lr = hitungLabaRugi(filteredPesanan, filteredPengeluaran, produkList, hppPerLiter);
+  const totalHppAirTerjual = lr.hpp;
 
   // Biaya operasional lain-lain (selain pembelian air baku)
-  const totalBiayaOperasionalLainnya = (filteredPengeluaran || [])
-    .filter(p => p && p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon' && p.kategori !== 'pembelian_air_baku' && p.kategori !== 'koreksi_batal')
-    .reduce((acc, p) => acc + (p?.nominal || 0), 0);
-
-  const labaKotor = totalOmzet - totalHppAirTerjual;
-  const totalBebanUsaha = totalHppAirTerjual + totalBiayaOperasionalLainnya;
-  const labaBersih = Math.max(0, totalOmzet - totalBebanUsaha);
-  const profitMarginPercent = totalOmzet > 0 ? Math.round((labaBersih / totalOmzet) * 100) : 0;
+  const totalBiayaOperasionalLainnya = lr.biayaOperasional;
+  const labaKotor = lr.labaKotor;
+  const labaBersih = lr.labaBersih; // boleh minus (rugi)
+  const profitMarginPercent = lr.marginPersen;
 
   // Formatting Helpers
   const formatJamOrder = (dateStr: string) => {
@@ -1175,7 +1175,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         <td style={{ padding: '10px', textAlign: 'center' }}>
                           <button 
                             onClick={() => {
-                              const alasan = window.prompt(`Batalkan pengeluaran "${item.peruntukan}" sebesar ${AppStore.formatRupiah(item.nominal)}?\nUangnya dikembalikan ke hitungan kas.\n\nTulis alasan (mis. dobel atau salah catat):`, '');
+                              const dampak = AppStore.infoBatalPengeluaran(item.id);
+                              const alasan = window.prompt(`Batalkan pengeluaran "${item.peruntukan}" sebesar ${AppStore.formatRupiah(item.nominal)}?\nUangnya dikembalikan ke hitungan kas.${dampak ? '\n\n' + dampak : ''}\n\nTulis alasan (mis. dobel atau salah catat):`, '');
                               if (alasan === null) return;
                               try {
                                 AppStore.batalkanPengeluaran(item.id, alasan);
@@ -1456,9 +1457,9 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
               {currentUser?.role !== 'admin' && (
                 <div className="glass-card" style={{ padding: '14px' }}>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Laba bersih</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(labaBersih)}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>Margin {profitMarginPercent}% (penjualan dikurangi HPP air dan biaya)</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih'}</div>
+                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(labaBersih)}</div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>Margin {profitMarginPercent}% (penjualan terkirim dikurangi HPP air dan biaya)</div>
                 </div>
               )}
 
@@ -1764,9 +1765,11 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
                   <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block' }}>1. Pendapatan Penjualan (Kotor)</span>
                   <h4 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
-                    {AppStore.formatRupiah(totalOmzet)}
+                    {AppStore.formatRupiah(lr.omzetLaba)}
                   </h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Dari {filteredPesanan.length} transaksi</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Penjualan yang sudah terkirim atau selesai</span>
+                  {lr.omzetMenunggu > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', display: 'block' }}>Belum dihitung: {AppStore.formatRupiah(lr.omzetMenunggu)} masih menunggu antar</span>}
+                  {lr.piutangDalamLaba > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', display: 'block' }}>Termasuk {AppStore.formatRupiah(lr.piutangDalamLaba)} yang belum dibayar pelanggan (piutang)</span>}
                 </div>
 
                 <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
@@ -1775,7 +1778,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     -{AppStore.formatRupiah(totalHppAirTerjual)}
                   </h4>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {totalLiterTerjual} Liter x Rp {hppPerLiterFormatted}/L {isHppEstimated ? '(Standar Depo)' : '(Kas Vendor ÷ Liter)'}
+                    {lr.literLaba} Liter x Rp {hppPerLiterFormatted}/L {isHppEstimated ? '(Standar Depo)' : '(Kas Vendor ÷ Liter)'}
                   </span>
                 </div>
 
@@ -1784,12 +1787,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   <h4 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
                     -{AppStore.formatRupiah(totalBiayaOperasionalLainnya)}
                   </h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>BBM, Gaji, Komisi &amp; Operasional Kas</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>BBM, Gaji, Komisi &amp; Operasional Kas</span>
+                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block' }}>Tidak termasuk kasbon karyawan, pembelian air baku, pembayaran pinjaman, dan pembelian aset</span>
+                  {lr.pembelianAset > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-sky)', display: 'block' }}>Pembelian aset/peralatan (tidak dihitung): {AppStore.formatRupiah(lr.pembelianAset)}</span>}
                 </div>
 
                 <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(2, 132, 199, 0.2) 100%)', padding: '16px', borderRadius: '12px', border: '2px solid var(--c-green)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--c-green-soft)', fontWeight: 700, display: 'block' }}>4. LABA BERSIH (PROFIT)</span>
-                  <h4 style={{ fontSize: '1.4rem', fontWeight: 900, color: 'var(--c-green)', marginTop: '4px' }}>
+                  <span style={{ fontSize: '0.8rem', color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green-soft)', fontWeight: 700, display: 'block' }}>{labaBersih < 0 ? '4. RUGI BERSIH' : '4. LABA BERSIH (PROFIT)'}</span>
+                  <h4 style={{ fontSize: '1.4rem', fontWeight: 900, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
                     {AppStore.formatRupiah(labaBersih)}
                   </h4>
                   <span style={{ fontSize: '0.75rem', color: 'var(--c-green)' }}>

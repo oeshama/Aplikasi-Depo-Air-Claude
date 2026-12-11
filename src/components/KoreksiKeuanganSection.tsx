@@ -120,7 +120,7 @@ export default function KoreksiKeuanganSection() {
 
   const batalkan = (b: Butir) => {
     let peringatan: string;
-    if (b.jenis === 'keluar') peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Uangnya kembali dihitung di kas dan catatan ini tidak ikut laba atau laporan lagi.`;
+    if (b.jenis === 'keluar') { const dampak = AppStore.infoBatalPengeluaran(b.id); peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Uangnya kembali dihitung di kas dan catatan ini tidak ikut laba atau laporan lagi.${dampak ? '\n\n' + dampak : ''}`; }
     else if (b.jenis === 'kurir') peringatan = `Batalkan ${b.siapa} sebesar ${fmt(b.nominal)}? Uangnya kembali tercatat dibawa kurir dan keluar dari kas laci.`;
     else if (b.jenis === 'mutasi') peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Saldo kas besar atau rekening kembali seperti sebelum catatan ini. Kalau transaksi dua sisi, kedua sisinya dibatalkan.`;
     else if (b.jenis === 'pegangan') peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Saldo kas besar dan uang pegangan kasir kembali seperti sebelum catatan ini.`;

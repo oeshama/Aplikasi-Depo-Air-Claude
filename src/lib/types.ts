@@ -474,7 +474,7 @@ export interface Pengeluaran {
   tanggal: string;
   nominal: number;
   peruntukan: string;
-  kategori?: string; // 'operasional' | 'lain_lain' | 'konsumsi' | 'bensin' | 'ongkir' | 'gaji' | 'kasbon' | 'pengembalian_kasbon' | 'pembelian_air_baku'
+  kategori?: string; // 'operasional' | 'lain_lain' | 'konsumsi' | 'bensin' | 'ongkir' | 'gaji' | 'kasbon' | 'pengembalian_kasbon' | 'pembelian_air_baku' | 'pembelian_aset'
   karyawan_id?: string;
   karyawan_nama?: string;
   tipe_arus_kas?: 'keluar' | 'masuk';
@@ -490,6 +490,8 @@ export interface Pengeluaran {
   tips_sopir_pengirim?: number;
   meteran_waktu_diisi_liter?: number;
   hutang_id?: string;      // pelunasan hutang toko: hutang yang dilunasi (untuk pembatalan)
+  bukan_biaya?: boolean;   // pelunasan hutang yang asalnya pinjaman uang: uang keluar, tapi bukan biaya usaha (tidak mengurangi laba)
+  meteran_delta_liter?: number; // pembelian air baku: perubahan angka meteran saat dicatat (untuk dikembalikan bila dibatalkan)
   dibatalkan?: { oleh: string; waktu: string; alasan: string }; // dibatalkan (dobel atau salah catat): tidak dihitung lagi
 }
 
@@ -509,4 +511,5 @@ export interface HutangToko {
   kasir_id: string;
   kasir_nama: string;
   catatan?: string;
+  sifat?: 'biaya' | 'pinjaman'; // biaya/belanja usaha (bawaan) atau pinjaman uang (melunasinya bukan biaya, tidak mengurangi laba)
 }

@@ -18,6 +18,7 @@ const KATEGORI: { id: string; nama: string }[] = [
   { id: 'operasional', nama: 'Operasional depo' },
   { id: 'bensin', nama: 'Bensin / BBM' },
   { id: 'konsumsi', nama: 'Konsumsi' },
+  { id: 'pembelian_aset', nama: 'Beli peralatan / aset (tidak masuk biaya laba)' },
   { id: 'lain_lain', nama: 'Lain-lain' },
 ];
 

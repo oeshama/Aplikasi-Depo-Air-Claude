@@ -2,6 +2,7 @@ import { AppStore } from './store';
 import { ambilTarget } from './target';
 import { hitungFrekuensiSemua } from './sebaran';
 import { Pesanan, Pengeluaran } from './types';
+import { hitungLabaRugi, adalahPenjualan, adalahBiaya } from './labaRugi';
 
 // Laporan mingguan (Senin sampai Minggu) dan bulanan (kalender) untuk owner.
 // Rumus laba rugi mengikuti Dashboard Owner supaya angkanya sama.
@@ -30,6 +31,7 @@ export const LABEL_KATEGORI: Record<string, string> = {
   pengembalian_kasbon: 'Pengembalian kasbon',
   pembelian_air_baku: 'Pembelian air baku',
   bayar_hutang_toko: 'Bayar hutang toko',
+  pembelian_aset: 'Beli peralatan / aset',
 };
 
 function awalHari(d: Date): Date { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }
@@ -88,6 +90,10 @@ export function rentangSebelumnya(r: RentangLaporan): RentangLaporan {
 
 export interface AngkaPeriode {
   omzet: number;
+  omzetLaba: number;      // penjualan terkirim/selesai: dasar laba
+  omzetMenunggu: number;  // penjualan yang masih menunggu antar (belum dihitung ke laba)
+  literHpp: number;       // liter yang dipakai menghitung HPP
+  pembelianAset: number;  // tidak dihitung sebagai biaya
   transaksi: number;
   galon: number;
   liter: number;
@@ -137,16 +143,15 @@ function literItem(it: { produk_id: string; nama_produk?: string; jumlah?: numbe
 }
 
 function hitungAngka(pesananAll: Pesanan[], pengeluaranAll: Pengeluaran[], produk: any[], r: RentangLaporan, hppPerLiter: number) {
-  const pesanan = pesananAll.filter(p => p && p.status_pesanan !== 'batal' && dalam(p.created_at, r));
-  const omzet = pesanan.reduce((a, p) => a + (p.total_akhir || 0), 0);
-  const galon = pesanan.reduce((a, p) => a + (p.items || []).filter(i => i && (i.nama_produk || '').includes('Galon')).reduce((s, i) => s + (i.jumlah || 0), 0), 0);
-  const liter = pesanan.reduce((a, p) => a + (p.items || []).reduce((s, i) => s + (i ? literItem(i, produk) : 0), 0), 0);
-  const biayaOperasional = pengeluaranAll
-    .filter(p => p && dalam(p.tanggal, r) && p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon' && p.kategori !== 'pembelian_air_baku' && p.kategori !== 'koreksi_batal')
-    .reduce((a, p) => a + (p.nominal || 0), 0);
-  const hpp = Math.round(liter * hppPerLiter);
-  const labaBersih = Math.max(0, omzet - (hpp + biayaOperasional));
-  return { omzet, transaksi: pesanan.length, galon, liter, biayaOperasional, hpp, labaBersih, pesanan };
+  // pesananUang: semua nota yang bukan batal (termasuk pelunasan hutang) untuk hitungan uang masuk.
+  // pesanan: hanya penjualan (tanpa pelunasan hutang) untuk omzet, produk, dan pelanggan.
+  const pesananUang = pesananAll.filter(p => p && p.status_pesanan !== 'batal' && dalam(p.created_at, r));
+  const lr = hitungLabaRugi(pesananUang, pengeluaranAll.filter(p => p && dalam(p.tanggal, r)), produk, hppPerLiter);
+  const pesanan = pesananUang.filter(adalahPenjualan);
+  return {
+    omzet: lr.omzet, omzetLaba: lr.omzetLaba, omzetMenunggu: lr.omzetMenunggu, transaksi: lr.transaksi, galon: lr.galon, liter: lr.liter,
+    literHpp: lr.literLaba, biayaOperasional: lr.biayaOperasional, pembelianAset: lr.pembelianAset, hpp: lr.hpp, labaBersih: lr.labaBersih, pesanan, pesananUang
+  };
 }
 
 export function hitungLaporan(rentang: RentangLaporan): DataLaporan {
@@ -181,7 +186,7 @@ export function hitungLaporan(rentang: RentangLaporan): DataLaporan {
   // Biaya per kategori (rumus dashboard: semua pengeluaran kas kecuali pembelian air baku dan pengembalian kasbon)
   const peta = new Map<string, number>();
   pengeluaranAll
-    .filter(p => p && dalam(p.tanggal, rentang) && p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon' && p.kategori !== 'pembelian_air_baku' && p.kategori !== 'koreksi_batal')
+    .filter(p => p && dalam(p.tanggal, rentang) && adalahBiaya(p))
     .forEach(p => { const k = p.kategori || 'operasional'; peta.set(k, (peta.get(k) || 0) + (p.nominal || 0)); });
   const biayaPerKategori = Array.from(peta.entries())
     .map(([kategori, nominal]) => ({ kategori, label: LABEL_KATEGORI[kategori] || kategori, nominal }))
@@ -189,7 +194,7 @@ export function hitungLaporan(rentang: RentangLaporan): DataLaporan {
 
   // Uang
   const kas = AppStore.hitungKasLaci(0, rentang.mulai.getTime(), rentang.akhir.getTime());
-  const nonTunai = ini.pesanan.reduce((a, p) => a + (p.pembayaran_details || []).filter(d => d && d.metode !== 'tunai' && d.metode !== 'hutang').reduce((s, d) => s + (d.jumlah || 0), 0), 0);
+  const nonTunai = ini.pesananUang.reduce((a, p) => a + (p.pembayaran_details || []).filter(d => d && d.metode !== 'tunai' && d.metode !== 'hutang').reduce((s, d) => s + (d.jumlah || 0), 0), 0);
   const hutangBaru = ini.pesanan.reduce((a, p) => a + (p.sisa_hutang || 0), 0);
 
   const kasirMap = new Map<string, { kasir: string; shift: number; selisihLaci: number; selisihSetoran: number }>();
@@ -257,16 +262,16 @@ export function hitungLaporan(rentang: RentangLaporan): DataLaporan {
 
   return {
     rentang,
-    sebelumnya: { omzet: prev.omzet, transaksi: prev.transaksi, galon: prev.galon, liter: prev.liter, biayaOperasional: prev.biayaOperasional, hpp: prev.hpp, labaBersih: prev.labaBersih, label: sebelumnyaR.label },
-    ini: { omzet: ini.omzet, transaksi: ini.transaksi, galon: ini.galon, liter: ini.liter, biayaOperasional: ini.biayaOperasional, hpp: ini.hpp, labaBersih: ini.labaBersih },
+    sebelumnya: { omzet: prev.omzet, omzetLaba: prev.omzetLaba, omzetMenunggu: prev.omzetMenunggu, literHpp: prev.literHpp, pembelianAset: prev.pembelianAset, transaksi: prev.transaksi, galon: prev.galon, liter: prev.liter, biayaOperasional: prev.biayaOperasional, hpp: prev.hpp, labaBersih: prev.labaBersih, label: sebelumnyaR.label },
+    ini: { omzet: ini.omzet, omzetLaba: ini.omzetLaba, omzetMenunggu: ini.omzetMenunggu, literHpp: ini.literHpp, pembelianAset: ini.pembelianAset, transaksi: ini.transaksi, galon: ini.galon, liter: ini.liter, biayaOperasional: ini.biayaOperasional, hpp: ini.hpp, labaBersih: ini.labaBersih },
     target: {
       omzet: ambilTarget(pengaturan, 'omzet', rentang.jenis), galon: ambilTarget(pengaturan, 'galon', rentang.jenis), liter: ambilTarget(pengaturan, 'liter', rentang.jenis)
     },
     perHari,
     hppPerLiter, hppDiperkirakan,
     biayaPerKategori,
-    labaKotor: ini.omzet - ini.hpp,
-    marginPersen: ini.omzet > 0 ? Math.round((ini.labaBersih / ini.omzet) * 100) : 0,
+    labaKotor: ini.omzetLaba - ini.hpp,
+    marginPersen: ini.omzetLaba > 0 ? Math.round((ini.labaBersih / ini.omzetLaba) * 100) : 0,
     uang: {
       tunaiLangsung: kas.tunaiLangsung, setoranKurir: kas.setoranKurir, nonTunai, hutangBaru,
       pengeluaranLaci: kas.keluar,
