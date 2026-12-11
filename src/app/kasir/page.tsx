@@ -508,7 +508,7 @@ export default function KasirPage() {
 
   const loadData = () => {
     setProdukList(AppStore.getProduk().filter(p => p.aktif));
-    setKontakList(AppStore.getKontak().filter(k => k.aktif));
+    setKontakList(AppStore.urutkanKontak(AppStore.getKontak().filter(k => k.aktif)));
     setZonaList(AppStore.getZona().filter(z => z.aktif));
     setPesananList(AppStore.getPesanan());
 
@@ -768,7 +768,7 @@ export default function KasirPage() {
       );
 
       // Refresh list
-      setKontakList(AppStore.getKontak().filter(k => k.aktif));
+      setKontakList(AppStore.urutkanKontak(AppStore.getKontak().filter(k => k.aktif)));
       setShowBayarHutangModal(false);
       setActiveReceipt(notaPesanan);
     } catch (err: any) {

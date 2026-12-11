@@ -168,11 +168,11 @@ export default function AdminKontakPage() {
     setShowModal(false);
   };
 
-  const filtered = kontakList.filter(k => 
+  const filtered = AppStore.urutkanKontak(kontakList.filter(k => 
     k.nama.toLowerCase().includes(search.toLowerCase()) || 
     k.no_hp.includes(search) ||
     k.alamat.toLowerCase().includes(search.toLowerCase())
-  );
+  ));
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>

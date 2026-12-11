@@ -100,6 +100,15 @@ export class AppStore {
     }
   }
 
+  // Urutan tampilan pelanggan: Pelanggan Umum (kt-1) paling atas, sisanya A sampai Z (huruf besar/kecil tidak berpengaruh)
+  static urutkanKontak<T extends { id: string; nama: string }>(list: T[]): T[] {
+    return [...list].sort((a, b) => {
+      if (a.id === 'kt-1') return b.id === 'kt-1' ? 0 : -1;
+      if (b.id === 'kt-1') return 1;
+      return (a.nama || '').trim().localeCompare((b.nama || '').trim(), 'id', { sensitivity: 'base', numeric: true });
+    });
+  }
+
   static getKontak(): Kontak[] {
     if (typeof window === 'undefined') return INITIAL_KONTAK;
     const stored = localStorage.getItem('depo_kontak');

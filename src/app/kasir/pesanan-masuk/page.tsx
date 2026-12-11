@@ -48,7 +48,7 @@ export default function PesananMasukPage() {
   const urlLacak = (pm: PesananMasuk) => (pm.lacak ? `${asal}/pesan/status?s=${pm.lacak}` : undefined);
   const urlPribadi = (kontakId: string) => { const t = AppStore.getKontak().find(k => k.id === kontakId)?.token_pesan; return t ? `${asal}/pesan?p=${t}` : undefined; };
   const kontakCari = cari.trim().length >= 2
-    ? AppStore.getKontak().filter(k => k.id !== 'kt-1' && k.aktif && (k.nama.toLowerCase().includes(cari.trim().toLowerCase()) || (k.no_hp || '').replace(/\D/g, '').includes(cari.replace(/\D/g, '') || '@@'))).slice(0, 8)
+    ? AppStore.urutkanKontak(AppStore.getKontak().filter(k => k.id !== 'kt-1' && k.aktif && (k.nama.toLowerCase().includes(cari.trim().toLowerCase()) || (k.no_hp || '').replace(/\D/g, '').includes(cari.replace(/\D/g, '') || '@@')))).slice(0, 8)
     : [];
 
   const bukaKonfirmasi = (pm: PesananMasuk) => {
