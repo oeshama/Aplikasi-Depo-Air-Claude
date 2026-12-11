@@ -1,4 +1,4 @@
-import { zipSync, strToU8 } from 'fflate';
+import { zipSync, unzipSync, strToU8, strFromU8 } from 'fflate';
 
 // Pembuat berkas Excel (.xlsx) dan CSV yang berdiri sendiri (tanpa data aplikasi), supaya mudah diuji.
 // Hanya satu lembar, baris judul dibekukan, ada filter, dan sel tautan memakai rumus HYPERLINK.
@@ -92,4 +92,24 @@ export function buatCsv(kolom: KolomEkspor[], baris: Sel[][]): string {
   const garis = [kolom.map(k => kutip(k.judul)).join(',')];
   baris.forEach(b => garis.push(kolom.map((_, i) => nilai(b[i])).join(',')));
   return '﻿' + garis.join('\r\n') + '\r\n';
+}
+
+// Banyak lembar dalam satu berkas: tiap lembar dibuat dengan buatXlsx lalu digabung (gaya sel dipakai bersama).
+export interface LembarXlsx { nama: string; kolom: KolomEkspor[]; baris: Sel[][] }
+
+export function buatXlsxBanyak(lembar: LembarXlsx[]): Uint8Array {
+  const awalXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+  const ns = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
+  const bagian = lembar.map(l => unzipSync(buatXlsx(l.nama, l.kolom, l.baris)));
+  const nama = (l: LembarXlsx) => esc(l.nama.replace(/[\\/?*[\]:]/g, ' ').slice(0, 31) || 'Data');
+  const berkas: Record<string, Uint8Array> = {
+    '[Content_Types].xml': strToU8(`${awalXml}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>${lembar.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`),
+    '_rels/.rels': bagian[0]['_rels/.rels'],
+    'xl/workbook.xml': strToU8(`${awalXml}<workbook xmlns="${ns}" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>${lembar.map((l, i) => `<sheet name="${nama(l)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`),
+    'xl/_rels/workbook.xml.rels': strToU8(`${awalXml}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${lembar.map((_, i) => `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${lembar.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+    'xl/styles.xml': bagian[0]['xl/styles.xml'],
+  };
+  bagian.forEach((b, i) => { berkas[`xl/worksheets/sheet${i + 1}.xml`] = b['xl/worksheets/sheet1.xml']; });
+  void strFromU8;
+  return zipSync(berkas, { level: 6 });
 }

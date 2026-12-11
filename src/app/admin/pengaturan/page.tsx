@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import DataBackupBersihPanel from '@/components/DataBackupBersihPanel';
 import { PengaturanDepo, KomponenServis, Karyawan, UserApp, GalonPinjamanPelanggan, Kontak } from '@/lib/types';
 import { AppStore } from '@/lib/store';
 import LokasiField from '@/components/LokasiField';
@@ -1663,6 +1664,8 @@ export default function AdminPengaturanPage() {
 
       {tampil('data') && (
         <>
+        <DataBackupBersihPanel />
+
         {/* SECTION 6: DANGER ZONE - Reset Database (Pilihan Data) */}
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-red-strong)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>

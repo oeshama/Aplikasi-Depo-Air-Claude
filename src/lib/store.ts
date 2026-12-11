@@ -2320,6 +2320,58 @@ export class AppStore {
     return { pengaturan: p, shiftList };
   }
 
+  // Membersihkan semua data uji/transaksi tetapi menyimpan data induk:
+  // pelanggan (hutang dan pinjaman galon jadi 0), produk dan wadah, zona ongkir, karyawan, serta pengaturan toko.
+  // Stok air baku dan meteran tidak diubah (itu kondisi nyata di depo).
+  static bersihkanDataUji() {
+    if (typeof window === 'undefined') return;
+    const kosong = [
+      'depo_pesanan', 'depo_pesanan_masuk', 'depo_setoran_kurir', 'depo_setoran_owner', 'depo_notifikasi',
+      'depo_pengeluaran', 'depo_permintaan_pengeluaran', 'depo_hutang_toko', 'depo_shift', 'depo_foto_meter',
+      'depo_rekening', 'depo_mutasi_keuangan', 'depo_uang_pegangan'
+    ];
+    kosong.forEach(k => this.persist(k, []));
+    this.persist('depo_kontak', this.getKontak().map(k => ({ ...k, hutang_saat_ini: 0, galon_dipinjam: 0 })));
+    const p = this.getPengaturan();
+    p.galon_pinjaman_pelanggan = [];
+    delete p.keuangan_mulai;
+    delete p.rekening_metode;
+    this.savePengaturan(p);
+    [...kosong, 'depo_kontak'].forEach(k => window.dispatchEvent(new Event(`${k}_updated`)));
+    window.dispatchEvent(new Event('depo_pengaturan_updated'));
+  }
+
+  // Kunci data yang boleh dipulihkan dari berkas backup
+  static readonly KUNCI_BACKUP = [
+    'depo_kontak', 'depo_tautan', 'depo_produk', 'depo_zona', 'depo_pengaturan', 'depo_pesanan', 'depo_pesanan_masuk',
+    'depo_pengeluaran', 'depo_hutang_toko', 'depo_permintaan_pengeluaran', 'depo_shift', 'depo_foto_meter',
+    'depo_setoran_kurir', 'depo_setoran_owner', 'depo_rekening', 'depo_mutasi_keuangan', 'depo_uang_pegangan'
+  ];
+
+  // Menggantikan isi satu kelompok data dengan isi dari backup (ikut tersinkron ke perangkat lain)
+  static pulihkanKunci(key: string, value: unknown) {
+    if (typeof window === 'undefined') return;
+    if (!this.KUNCI_BACKUP.includes(key)) throw new Error('Kunci data tidak dikenal: ' + key);
+    if (key === 'depo_pengaturan') {
+      const baru = { ...(value as PengaturanDepo) };
+      const lama = this.getPengaturan();
+      // Backup tidak memuat password; password yang sudah ada di perangkat ini dipertahankan
+      if (!baru.password_owner && lama.password_owner) baru.password_owner = lama.password_owner;
+      if (Array.isArray(baru.karyawan_list)) {
+        baru.karyawan_list = baru.karyawan_list.map(k => {
+          const ada = (lama.karyawan_list || []).find(x => x.id === k.id);
+          return !k.password && ada?.password ? { ...k, password: ada.password } : k;
+        });
+      }
+      this.savePengaturan(baru);
+    } else {
+      this.persist(key, value);
+    }
+    if (key === 'depo_produk') this.perbaruiEtalase();
+    if (key === 'depo_kontak') this.sinkronTautan();
+    window.dispatchEvent(new Event(`${key}_updated`));
+  }
+
   static resetSelectedData(options: {
     pesanan?: boolean;
     kontak?: boolean;
