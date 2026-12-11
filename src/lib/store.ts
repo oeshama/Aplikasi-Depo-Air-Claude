@@ -795,10 +795,16 @@ export class AppStore {
     window.dispatchEvent(new Event('depo_rekening_updated'));
   }
 
-  static getMutasiKeuangan(): MutasiKeuangan[] {
+  // Semua catatan mutasi, termasuk yang dibatalkan (untuk menyimpan dan menampilkan koreksi)
+  static getMutasiSemua(): MutasiKeuangan[] {
     if (typeof window === 'undefined') return [];
     const stored = localStorage.getItem('depo_mutasi_keuangan');
     return stored ? JSON.parse(stored) : [];
+  }
+
+  // Mutasi yang berlaku: yang dibatalkan tidak ikut saldo kas besar dan rekening
+  static getMutasiKeuangan(): MutasiKeuangan[] {
+    return this.getMutasiSemua().filter(m => !m.dibatalkan);
   }
 
   static saveMutasiKeuangan(data: MutasiKeuangan[]) {
@@ -899,7 +905,7 @@ export class AppStore {
   private static tambahMutasi(item: Omit<MutasiKeuangan, 'id' | 'waktu' | 'oleh'> & { waktu?: string }, idSuffix = ''): MutasiKeuangan {
     const user = this.getCurrentUser();
     const m: MutasiKeuangan = { ...item, id: `mut-${Date.now()}${idSuffix}`, waktu: item.waktu || new Date().toISOString(), oleh: user.nama };
-    const list = this.getMutasiKeuangan();
+    const list = this.getMutasiSemua();
     list.unshift(m);
     this.saveMutasiKeuangan(list);
     return m;
@@ -986,9 +992,59 @@ export class AppStore {
   }
 
   static tandaiModalLaciDipakai() {
-    const list = this.getMutasiKeuangan();
-    if (!list.some(m => m.jenis === 'modal_laci' && !m.dipakai)) return;
-    this.saveMutasiKeuangan(list.map(m => (m.jenis === 'modal_laci' && !m.dipakai ? { ...m, dipakai: true } : m)));
+    const list = this.getMutasiSemua();
+    if (!list.some(m => m.jenis === 'modal_laci' && !m.dipakai && !m.dibatalkan)) return;
+    this.saveMutasiKeuangan(list.map(m => (m.jenis === 'modal_laci' && !m.dipakai && !m.dibatalkan ? { ...m, dipakai: true } : m)));
+  }
+
+  // Koreksi owner/admin atas catatan kas besar/rekening yang salah: tambah modal, prive, setor/tarik bank, transfer antar
+  // rekening, modal untuk laci, atau koreksi saldo. Catatan tetap tersimpan dengan alasan, tetapi tidak dihitung lagi.
+  // Transaksi dua sisi (setor, tarik, transfer) dibatalkan sekaligus. Ditolak bila saldo jadi minus.
+  static batalkanMutasi(id: string, alasan: string): MutasiKeuangan[] {
+    const user = this.getCurrentUser();
+    if (!user || (user.role !== 'owner' && user.role !== 'admin')) throw new Error('Hanya owner atau admin yang bisa mengoreksi catatan keuangan.');
+    if (!alasan || !alasan.trim()) throw new Error('Alasan koreksi wajib diisi.');
+    const semua = this.getMutasiSemua();
+    const m = semua.find(x => x.id === id);
+    if (!m) throw new Error('Catatan tidak ditemukan!');
+    if (m.dibatalkan) throw new Error('Catatan ini sudah dibatalkan.');
+    if (m.jenis === 'saldo_awal') throw new Error('Saldo awal tidak bisa dibatalkan. Kalau angkanya salah, pakai "Koreksi saldo".');
+    if (m.jenis === 'modal_laci' && m.dipakai) throw new Error('Modal ini sudah dipakai sebagai modal awal shift kasir, jadi tidak bisa dibatalkan di sini.');
+    const kelompok = m.pasangan_id ? semua.filter(x => x.pasangan_id === m.pasangan_id && !x.dibatalkan) : [m];
+    // Membatalkan sisi yang uangnya masuk akan mengurangi saldo akun itu: pastikan tidak jadi minus
+    kelompok.filter(x => x.arah === 'masuk').forEach(x => {
+      const saldo = this.getSaldoAkun(x.akun);
+      if (saldo < x.nominal) throw new Error(`Tidak bisa dibatalkan: saldo ${this.namaAkun(x.akun)} sekarang hanya ${this.formatRupiah(saldo)}, kurang dari ${this.formatRupiah(x.nominal)} yang akan ditarik kembali. Uangnya sudah terpakai.`);
+    });
+    const info = { oleh: user.nama, waktu: new Date().toISOString(), alasan: alasan.trim() };
+    kelompok.forEach(x => { x.dibatalkan = info; });
+    this.saveMutasiKeuangan(semua);
+    return kelompok;
+  }
+
+  // Koreksi owner/admin atas uang pegangan kasir yang sudah diterima (salah jumlah atau dobel).
+  // 'beri': uang kembali ke kas besar, hanya bila kasir belum memakainya. 'kembali': uang pegangan kembali ke kasir.
+  static batalkanUangPeganganDiterima(id: string, alasan: string): UangPegangan {
+    const user = this.getCurrentUser();
+    if (!user || (user.role !== 'owner' && user.role !== 'admin')) throw new Error('Hanya owner atau admin yang bisa mengoreksi uang pegangan.');
+    if (!alasan || !alasan.trim()) throw new Error('Alasan koreksi wajib diisi.');
+    const list = this.getUangPegangan();
+    const x = list.find(i => i.id === id);
+    if (!x) throw new Error('Data uang pegangan tidak ditemukan!');
+    if (x.status !== 'diterima') throw new Error('Hanya uang pegangan yang sudah diterima yang bisa dikoreksi di sini.');
+    if (x.jenis === 'beri') {
+      const sisa = this.getSaldoPegangan(x.kasir_id);
+      if (sisa < x.nominal) throw new Error(`Tidak bisa dibatalkan: ${x.kasir_nama} sudah memakai sebagian uang pegangan ini (sisa pegangan ${this.formatRupiah(sisa)}, sedangkan yang dibatalkan ${this.formatRupiah(x.nominal)}). Batalkan dulu pengeluaran yang memakainya.`);
+    } else {
+      const kas = this.getSaldoAkun('kas_besar');
+      if (kas < x.nominal) throw new Error(`Tidak bisa dibatalkan: saldo kas besar hanya ${this.formatRupiah(kas)}, kurang dari ${this.formatRupiah(x.nominal)}.`);
+    }
+    x.status = 'dibatalkan';
+    x.dibatalkan_oleh = user.nama;
+    x.alasan_batal = alasan.trim();
+    x.dibatalkan_setelah_diterima = true;
+    this.saveUangPegangan(list);
+    return x;
   }
 
   // Samakan saldo di aplikasi dengan saldo sebenarnya (mis. mutasi bank); selisihnya dicatat dengan alasan

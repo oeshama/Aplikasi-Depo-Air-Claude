@@ -280,6 +280,9 @@ export interface UangPegangan {
   status: 'menunggu' | 'diterima' | 'dibatalkan';
   diterima_at?: string;
   oleh: string;
+  dibatalkan_oleh?: string;
+  alasan_batal?: string;
+  dibatalkan_setelah_diterima?: boolean; // koreksi owner atas uang pegangan yang sudah diterima
 }
 
 // Asal uang pengeluaran: hanya 'laci' yang mengurangi kas laci kasir; 'pegangan' memakai uang pegangan kasir
@@ -308,6 +311,7 @@ export interface MutasiKeuangan {
   pasangan_id?: string;   // transaksi dua sisi (setor bank, transfer rekening)
   dipakai?: boolean;      // modal_laci: sudah dipakai sebagai modal awal shift
   oleh: string;
+  dibatalkan?: { oleh: string; waktu: string; alasan: string }; // dibatalkan (salah catat): tidak dihitung lagi
 }
 
 // Saldo uang tunai yang sedang dibawa satu kurir (belum disetor ke kasir)
