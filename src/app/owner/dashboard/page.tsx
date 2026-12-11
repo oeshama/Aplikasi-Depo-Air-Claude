@@ -9,7 +9,7 @@ import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import KartuTarget from '@/components/KartuTarget';
 import { rentangTerakhirSelesai } from '@/lib/laporan';
 import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, PeriodeTarget, JenisTarget } from '@/lib/target';
-import { hitungLabaRugi, adalahPenjualan } from '@/lib/labaRugi';
+import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import { 
   LayoutDashboard, TrendingUp, ShoppingBag, AlertTriangle, 
@@ -291,6 +291,8 @@ export default function OwnerDashboardPage() {
       const isKurirDriver = kary.jabatan.toLowerCase().includes('pengantar') || kary.jabatan.toLowerCase().includes('driver');
 
       const pesananDiantar = (pesananList || []).filter(p => {
+        // Hak kurir baru ada setelah pesanan benar-benar terkirim
+        if (p.status_pesanan !== 'terkirim' && p.status_pesanan !== 'selesai') return false;
         // Check if delivery order with ongkir
         const isDelivery = (p.total_ongkir && p.total_ongkir > 0) || !!p.zone_ongkir_id || p.tipe_transaksi === 'tukar_galon';
         if (!isDelivery) return false;
@@ -689,7 +691,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     });
 
     totalLiterShift = pesananShift.reduce((acc, p) => {
-      if (!p || !p.items || !Array.isArray(p.items)) return acc;
+      if (!p || !p.items || !Array.isArray(p.items) || !adalahPenjualan(p)) return acc;
       const orderLiter = p.items.reduce((sum, item) => {
         if (!item) return sum;
         const prod = (produkList || []).find(pr => pr && pr.id === item.produk_id);
@@ -777,10 +779,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     return items.map(item => `${item.nama_produk} (x${item.jumlah})`).join(', ');
   };
 
+  // Pemakaian komponen mesin dihitung dari SEMUA air yang pernah terjual (bukan hanya periode yang dipilih),
+  // karena angka "terakhir ganti" juga angka kumulatif.
+  const literSejakAwal = (pesananList || []).filter(penjualanTerealisasi).reduce((a, p) => a + literPesanan(p, produkList), 0);
+
   // Reset/Reset Counter Komponen Terakhir Ganti
   const handleResetKomponenServis = (kompId: string) => {
     const updatedList = (pengaturan.komponen_servis_list || []).map(k => 
-      k.id === kompId ? { ...k, liter_terakhir_ganti: totalLiterTerjual } : k
+      k.id === kompId ? { ...k, liter_terakhir_ganti: literSejakAwal } : k
     );
     const updatedPengaturan = { ...pengaturan, komponen_servis_list: updatedList };
     AppStore.savePengaturan(updatedPengaturan);
@@ -2351,7 +2357,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 <AlertTriangle size={20} color={isAirBakuMenipis ? '#ef4444' : '#fbbf24'} /> Servis Mesin dan Air Baku Depo
               </h3>
               <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-                Total Produksi Terhitung: <strong>{totalLiterTerjual} Liter</strong>
+                Total Produksi Sejak Awal: <strong>{literSejakAwal.toLocaleString('id-ID')} Liter</strong>
               </span>
             </div>
 
@@ -2381,7 +2387,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
               {/* Cards Dynamic Komponen Servis */}
               {activeKomponenList.map(komp => {
-                const terpakaiLiter = Math.max(0, totalLiterTerjual - (komp.liter_terakhir_ganti || 0));
+                const terpakaiLiter = Math.max(0, literSejakAwal - (komp.liter_terakhir_ganti || 0));
                 const sisaLiter = komp.batas_liter - terpakaiLiter;
                 const persen = Math.min(100, Math.round((terpakaiLiter / komp.batas_liter) * 100));
                 const isPerluGanti = terpakaiLiter >= komp.batas_liter;

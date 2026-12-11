@@ -2354,6 +2354,8 @@ export class AppStore {
     p.galon_pinjaman_pelanggan = [];
     delete p.keuangan_mulai;
     delete p.rekening_metode;
+    // Hitungan air terjual mulai dari nol lagi, jadi penanda "terakhir ganti" komponen mesin ikut nol
+    if (p.komponen_servis_list) p.komponen_servis_list = p.komponen_servis_list.map(c => ({ ...c, liter_terakhir_ganti: 0 }));
     this.savePengaturan(p);
     [...kosong, 'depo_kontak'].forEach(k => window.dispatchEvent(new Event(`${k}_updated`)));
     window.dispatchEvent(new Event('depo_pengaturan_updated'));

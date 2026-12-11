@@ -226,12 +226,11 @@ export default function KasirPage() {
       if (kary) {
         const pesananList = AppStore.getPesanan();
         const pengeluaranList = AppStore.getPengeluaran();
-        const pesananDiantar = pesananList.filter(p => 
+        const pesananDiantar = pesananList.filter(p => (p.status_pesanan === 'terkirim' || p.status_pesanan === 'selesai') && (
           p.pengantar_id === kary.id || 
           (p.pengantar_id === 'usr-4' && (kary.id === 'kary-1' || kary.nama.toLowerCase().includes('doni'))) ||
-          (p.catatan && p.catatan.toLowerCase().includes(kary.nama.split(' ')[0].toLowerCase())) ||
-          kary.jabatan.toLowerCase().includes('pengantar') || kary.jabatan.toLowerCase().includes('driver')
-        );
+          (p.catatan && p.catatan.toLowerCase().includes(kary.nama.split(' ')[0].toLowerCase()))
+        ));
         const totalOngkirTerjadi = pesananDiantar.reduce((acc, p) => acc + (p.total_ongkir || 0), 0);
         const totalOngkirKasKeluar = pengeluaranList
           .filter(p => (p.karyawan_id === kary.id || p.karyawan_nama?.toLowerCase().includes(kary.nama.toLowerCase())) && (p.kategori === 'ongkir' || p.kategori === 'bensin'))
@@ -259,12 +258,11 @@ export default function KasirPage() {
       setPeruntukanPengeluaran(`Ongkir / Transport - ${kary.nama}`);
       const pesananList = AppStore.getPesanan();
       const pengeluaranList = AppStore.getPengeluaran();
-      const pesananDiantar = pesananList.filter(p => 
+      const pesananDiantar = pesananList.filter(p => (p.status_pesanan === 'terkirim' || p.status_pesanan === 'selesai') && (
         p.pengantar_id === kary.id || 
         (p.pengantar_id === 'usr-4' && (kary.id === 'kary-1' || kary.nama.toLowerCase().includes('doni'))) ||
-        (p.catatan && p.catatan.toLowerCase().includes(kary.nama.split(' ')[0].toLowerCase())) ||
-        kary.jabatan.toLowerCase().includes('pengantar') || kary.jabatan.toLowerCase().includes('driver')
-      );
+        (p.catatan && p.catatan.toLowerCase().includes(kary.nama.split(' ')[0].toLowerCase()))
+      ));
       const totalOngkirTerjadi = pesananDiantar.reduce((acc, p) => acc + (p.total_ongkir || 0), 0);
       const totalOngkirKasKeluar = pengeluaranList
         .filter(p => (p.karyawan_id === kary.id || p.karyawan_nama?.toLowerCase().includes(kary.nama.toLowerCase())) && (p.kategori === 'ongkir' || p.kategori === 'bensin'))

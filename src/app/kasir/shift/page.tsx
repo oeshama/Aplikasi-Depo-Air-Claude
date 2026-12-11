@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { adalahPenjualan } from '@/lib/labaRugi';
 import { AppStore } from '@/lib/store';
 import { Pesanan, Pengeluaran, HutangToko, ShiftKasir, UserApp } from '@/lib/types';
 import BukaShiftModal from '@/components/BukaShiftModal';
@@ -88,7 +89,9 @@ export default function ShiftKasirPage() {
     .filter(p => p.status_pembayaran === 'hutang')
     .reduce((acc, p) => acc + p.total_akhir, 0);
 
-  const totalOmzet = pesananHariIni.reduce((acc, p) => acc + p.total_akhir, 0);
+  // Penjualan saja: pesanan batal dan nota pelunasan hutang tidak dihitung sebagai omzet, produk, atau jumlah transaksi
+  const penjualanHariIni = pesananHariIni.filter(adalahPenjualan);
+  const totalOmzet = penjualanHariIni.reduce((acc, p) => acc + p.total_akhir, 0);
   
   // Total Pengeluaran Kasir Hari Ini (Kas Keluar vs Kas Masuk Pengembalian Kasbon)
   // Hanya pengeluaran bersumber laci yang dihitung (pembayaran owner dari kas besar tidak mengurangi laci)
@@ -119,13 +122,13 @@ export default function ShiftKasirPage() {
   const handlePrintRekap = () => {
     const pengCetak = AppStore.getPengaturan();
     const perProduk = new Map<string, number>();
-    pesananHariIni.forEach(ps => (ps.items || []).forEach(it => perProduk.set(it.nama_produk, (perProduk.get(it.nama_produk) || 0) + (it.jumlah || 0))));
+    penjualanHariIni.forEach(ps => (ps.items || []).forEach(it => perProduk.set(it.nama_produk, (perProduk.get(it.nama_produk) || 0) + (it.jumlah || 0))));
     const meterAwal = shiftAktif?.meter_awal ?? pengCetak.meteran_air_awal_liter ?? 0;
     cetakRekapBaris(susunRekapShift({
       kasir: shiftAktif?.kasir_nama || AppStore.getCurrentUser().nama,
       waktu: shiftAktif?.waktu_buka || new Date().toISOString(),
       status: isShiftTutup ? 'SUDAH DITUTUP' : 'SHIFT AKTIF',
-      jumlahTransaksi: pesananHariIni.length,
+      jumlahTransaksi: penjualanHariIni.length,
       omzet: totalOmzet,
       tunaiLangsung: kasLaci.tunaiLangsung,
       setoranKurir: kasLaci.setoranKurir,
@@ -310,7 +313,7 @@ export default function ShiftKasirPage() {
             <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
               {AppStore.formatRupiah(totalOmzet)}
             </h3>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{pesananHariIni.length} Transaksi Hari Ini</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{penjualanHariIni.length} Transaksi Hari Ini</span>
           </div>
 
           <div className="glass-card" style={{ padding: '16px', background: 'var(--inset-60)' }}>
