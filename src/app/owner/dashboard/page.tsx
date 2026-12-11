@@ -61,6 +61,9 @@ export default function OwnerDashboardPage() {
 
   // Pagination State for Tables
   const [pengeluaranPage, setPengeluaranPage] = useState<number>(1);
+  // Rincian pengeluaran kasir: kosong = ikut periode di atas; diisi = laporan untuk tanggal pilihan (YYYY-MM-DD)
+  const [rincianDari, setRincianDari] = useState<string>('');
+  const [rincianSampai, setRincianSampai] = useState<string>('');
   const [riwayatPage, setRiwayatPage] = useState<number>(1);
   const [riwayatSearch, setRiwayatSearch] = useState<string>('');
   const ITEMS_PER_PAGE_EXPENSE = 8;
@@ -574,6 +577,20 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
   const filteredPesanan = getFilteredPesanan();
   const filteredPengeluaran = getFilteredPengeluaran();
+  const rincianTanggalDipilih = !!(rincianDari || rincianSampai);
+  const pengeluaranRincian = rincianTanggalDipilih
+    ? (pengeluaranList || []).filter(p => {
+        if (!p || !p.tanggal) return false;
+        const t = AppStore.tanggalDariIso(p.tanggal);
+        return (!rincianDari || t >= rincianDari) && (!rincianSampai || t <= rincianSampai);
+      })
+    : filteredPengeluaran;
+  const rincianTotalKeluar = pengeluaranRincian
+    .filter(p => !(p.tipe_arus_kas === 'masuk' || p.kategori === 'pengembalian_kasbon'))
+    .reduce((a, p) => a + (p.nominal || 0), 0);
+  const rincianTotalMasuk = pengeluaranRincian
+    .filter(p => p.tipe_arus_kas === 'masuk' || p.kategori === 'pengembalian_kasbon')
+    .reduce((a, p) => a + (p.nominal || 0), 0);
   const totalSetoranPeriode = getFilteredSetoran().reduce((acc, s) => acc + (s.nominal || 0), 0);
   const totalUangDiKurir = saldoKurirList.reduce((acc, k) => acc + Math.max(0, k.saldo), 0);
   const kurirMembawaUang = saldoKurirList.filter(k => k.saldo > 0);
@@ -778,9 +795,9 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const activeKomponenList = (pengaturan.komponen_servis_list || []).filter(k => k.aktif);
 
   // Pagination Calculations
-  const totalPengeluaranPages = Math.max(1, Math.ceil(filteredPengeluaran.length / ITEMS_PER_PAGE_EXPENSE));
+  const totalPengeluaranPages = Math.max(1, Math.ceil(pengeluaranRincian.length / ITEMS_PER_PAGE_EXPENSE));
   const currentPengeluaranPage = Math.min(pengeluaranPage, totalPengeluaranPages);
-  const paginatedPengeluaran = filteredPengeluaran.slice(
+  const paginatedPengeluaran = pengeluaranRincian.slice(
     (currentPengeluaranPage - 1) * ITEMS_PER_PAGE_EXPENSE,
     currentPengeluaranPage * ITEMS_PER_PAGE_EXPENSE
   );
@@ -1081,11 +1098,30 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         {/* SUB-SECTION 2: Tabel Pengeluaran Operasional */}
         <div>
           <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <TrendingDown size={18} color="#f87171" /> Rincian Pengeluaran Kasir ({periode.toUpperCase()})
+            <TrendingDown size={18} color="#f87171" /> Rincian Pengeluaran Kasir ({rincianTanggalDipilih ? `${rincianDari || 'awal'} s/d ${rincianSampai || 'sekarang'}` : periode.toUpperCase()})
           </h4>
-          {filteredPengeluaran.length === 0 ? (
+          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '12px' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              Dari tanggal
+              <input type="date" className="form-input" value={rincianDari} max={rincianSampai || undefined} onChange={(e) => { setRincianDari(e.target.value); setPengeluaranPage(1); }} style={{ minHeight: '44px' }} />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              Sampai tanggal
+              <input type="date" className="form-input" value={rincianSampai} min={rincianDari || undefined} onChange={(e) => { setRincianSampai(e.target.value); setPengeluaranPage(1); }} style={{ minHeight: '44px' }} />
+            </label>
+            <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={() => { const h = AppStore.tanggalHariIni(); setRincianDari(h); setRincianSampai(h); setPengeluaranPage(1); }}>Hari ini</button>
+            {rincianTanggalDipilih && (
+              <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={() => { setRincianDari(''); setRincianSampai(''); setPengeluaranPage(1); }}>Ikut periode di atas</button>
+            )}
+          </div>
+          <div role="status" style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '0.88rem', marginBottom: '10px', color: 'var(--text-2)' }}>
+            <span>{pengeluaranRincian.length} catatan</span>
+            <span>Uang keluar: <strong style={{ color: 'var(--c-red)' }}>{AppStore.formatRupiah(rincianTotalKeluar)}</strong></span>
+            {rincianTotalMasuk > 0 && <span>Uang masuk (kasbon kembali): <strong style={{ color: 'var(--c-green)' }}>{AppStore.formatRupiah(rincianTotalMasuk)}</strong></span>}
+          </div>
+          {pengeluaranRincian.length === 0 ? (
             <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', background: 'var(--inset-40)', borderRadius: '10px' }}>
-              Tidak ada catatan pengeluaran kasir pada periode {periode}.
+              Tidak ada catatan pengeluaran kasir pada {rincianTanggalDipilih ? 'tanggal yang dipilih' : `periode ${periode}`}.
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -1159,6 +1195,13 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   })}
                 </tbody>
               </table>
+              {totalPengeluaranPages > 1 && (
+                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginTop: '12px' }}>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={currentPengeluaranPage <= 1} onClick={() => setPengeluaranPage(currentPengeluaranPage - 1)}>Sebelumnya</button>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Halaman {currentPengeluaranPage} dari {totalPengeluaranPages}</span>
+                  <button type="button" className="btn btn-secondary btn-sm" disabled={currentPengeluaranPage >= totalPengeluaranPages} onClick={() => setPengeluaranPage(currentPengeluaranPage + 1)}>Berikutnya</button>
+                </div>
+              )}
             </div>
           )}
         </div>

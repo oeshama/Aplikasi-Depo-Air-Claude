@@ -587,7 +587,9 @@ export const TOPIK: Topik[] = [
       'Bagian "Perlu tindakan" mengumpulkan yang menunggu keputusan Anda: setoran kasir menunggu diterima, pesanan terlambat, pesanan online baru, selisih kas, dan stok air menipis.',
       'Tab "Ringkasan": rekap penjualan dan laba rugi. Tab "Keuangan": kas, pengeluaran, dan rekap kas. Tab "Staf dan Piutang": hak karyawan dan pelanggan berhutang. Tab "Mesin dan servis": meteran dan jadwal servis. Tab "Riwayat": daftar transaksi dan audit shift.',
     ],
-    tips: ['Laba bersih dihitung dari omzet dikurangi harga pokok air dan biaya operasional. Pembelian air baku dihitung lewat harga pokok air, bukan sebagai biaya.'],
+    tips: ['Laba bersih dihitung dari omzet dikurangi harga pokok air dan biaya operasional. Pembelian air baku dihitung lewat harga pokok air, bukan sebagai biaya.',
+      'Di tab Keuangan, bagian "Rincian Pengeluaran Kasir" bisa dipanggil untuk tanggal tertentu: isi "Dari tanggal" dan "Sampai tanggal" (atau tekan "Hari ini"). Total uang keluar untuk tanggal itu tampil di atas daftar. Tekan "Ikut periode di atas" untuk kembali ke pilihan periode biasa.',
+    ],
   },
   {
     id: 'gaji', kelompok: 'Owner: memantau usaha', judul: 'Membayar gaji, kasbon, dan uang makan', peran: OWNER,
