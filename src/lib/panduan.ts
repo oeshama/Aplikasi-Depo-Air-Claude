@@ -175,6 +175,8 @@ export const TOPIK: Topik[] = [
       'Untuk pembayaran tunai, uangnya dipegang kurir dulu. Kurir menyetor ke kasir lewat "Setoran kurir".',
       'Kalau pelanggan terdaftar yang sama sudah punya pesanan dengan isi persis sama (dibuat selama shift yang sama, atau masih menunggu dikirim), muncul peringatan "Pesanan mirip dobel?". Tekan Batal kalau memang dobel, atau OK kalau pelanggan memang memesan lagi. Pelanggan umum tidak dicek.',
       'Di daftar Antaran, dua pesanan yang tampak kembar diberi tanda merah "Kemungkinan kembar". Kalau dobel, tekan "Cancel order" pada salah satunya.',
+      'Antaran yang belum terkirim tidak hilang saat ganti hari: tetap tampil di layar kasir, pengantar, dan dashboard sampai terkirim atau dibatalkan, dengan keterangan "Kemarin" atau tanggal ordernya.',
+      'Antaran yang belum terkirim belum mengurangi stok air baku dan belum memasukkan uang ke laci (uang tunai antar dibawa kurir). Stok air baku baru berkurang saat antaran dikonfirmasi terkirim. Membatalkan antaran yang belum terkirim tidak mengubah stok.',
       'Antaran yang belum terkirim saat shift berganti terbawa ke shift berikutnya dan diberi tanda "Dari shift sebelumnya". Saat tutup shift, aplikasi menampilkan daftar antaran yang masih belum terkirim, lengkap dengan tombol Cancel order untuk yang sudah tidak jadi.',
     ],
     hati: ['Kalau pelanggan sudah membayar lewat QRIS atau transfer, aplikasi akan mengingatkan jumlah yang harus dikembalikan. Pengembaliannya dilakukan sendiri, tidak otomatis.'],

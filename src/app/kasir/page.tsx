@@ -959,6 +959,7 @@ export default function KasirPage() {
       kasir_id: currentUser.id,
       catatan: catatan,
       bayar_ke_kurir: bayarKeKurir || undefined,
+      stok_air_dipotong: !isDelivery,
       pengantar_id: isDelivery ? (hitungPengantar() || undefined) : undefined,
       created_at: new Date().toISOString()
     };
@@ -1032,7 +1033,8 @@ export default function KasirPage() {
       return acc + (vol * item.jumlah);
     }, 0);
 
-    if (totalLiterAirSold > 0) {
+    // Antaran belum terkirim belum mengurangi stok air baku: dipotong saat dikonfirmasi terkirim
+    if (totalLiterAirSold > 0 && !isDelivery) {
       const p = AppStore.getPengaturan();
       const currentStok = p.stok_air_baku_saat_ini ?? 5000;
       const updatedStokAir = Math.max(0, currentStok - totalLiterAirSold);

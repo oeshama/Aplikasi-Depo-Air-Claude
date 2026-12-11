@@ -122,6 +122,8 @@ export interface Pesanan {
   created_at: string;
   terkirim_at?: string;
   // Pesanan antar bayar tunai: uangnya diterima kurir dulu, baru masuk laci saat kurir menyetor
+  // false = stok air baku belum dipotong (antaran belum terkirim); dipotong saat dikonfirmasi terkirim. Kosong = sudah dipotong (data lama).
+  stok_air_dipotong?: boolean;
   bayar_ke_kurir?: boolean;
   kurir_uang_diterima?: number;   // tunai yang benar-benar diterima kurir dari pelanggan
   kurir_diterima_at?: string;

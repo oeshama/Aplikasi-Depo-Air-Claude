@@ -559,7 +559,7 @@ export class AppStore {
       total_unit_ongkir: h.unitOngkir, total_ongkir: h.ongkir, diskon: 0, total_akhir: h.total,
       status_pesanan: 'dijadwalkan', status_pembayaran: 'belum_bayar',
       pembayaran_details: [{ metode: 'tunai', jumlah: h.total }], total_dibayar: 0, sisa_hutang: 0,
-      kasir_id: user.id, pengantar_id: opsi.pengantarId || undefined, catatan, bayar_ke_kurir: true, created_at: sekarang.toISOString()
+      kasir_id: user.id, pengantar_id: opsi.pengantarId || undefined, catatan, bayar_ke_kurir: true, stok_air_dipotong: false, created_at: sekarang.toISOString()
     };
     this.addPesanan(pesanan);
 
@@ -1281,7 +1281,8 @@ export class AppStore {
       const vol = pr ? pr.volume_liter : (i.nama_produk || '').includes('19L') ? 19 : (i.nama_produk || '').includes('15L') ? 15 : 10;
       return a + vol * (i.jumlah || 0);
     }, 0);
-    if (liter > 0) {
+    // Antaran yang belum terkirim belum pernah memotong stok, jadi tidak ada yang dikembalikan
+    if (liter > 0 && p.stok_air_dipotong !== false) {
       peng.stok_air_baku_saat_ini = (peng.stok_air_baku_saat_ini ?? 5000) + liter;
       pengBerubah = true;
     }
@@ -1467,6 +1468,23 @@ export class AppStore {
       }
     } else if (p.status_pembayaran === 'belum_bayar') {
       p.status_pembayaran = 'lunas';
+    }
+
+    // Stok air baku baru berkurang saat pesanan benar-benar terkirim
+    if (p.stok_air_dipotong === false) {
+      const prodDaftar = this.getProduk();
+      const liter = (p.items || []).reduce((a, i) => {
+        if (!i) return a;
+        const pr = prodDaftar.find(x => x.id === i.produk_id);
+        const vol = pr ? pr.volume_liter : (i.nama_produk || '').includes('19L') ? 19 : (i.nama_produk || '').includes('15L') ? 15 : 10;
+        return a + vol * (i.jumlah || 0);
+      }, 0);
+      if (liter > 0) {
+        const pg = this.getPengaturan();
+        this.savePengaturan({ ...pg, stok_air_baku_saat_ini: Math.max(0, (pg.stok_air_baku_saat_ini ?? 5000) - liter) });
+        if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
+      }
+      p.stok_air_dipotong = true;
     }
 
     this.savePesanan(list);

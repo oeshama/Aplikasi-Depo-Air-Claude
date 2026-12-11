@@ -24,9 +24,13 @@ export function calculateOrderDuration(
   const endDate = isDelivered && terkirimAt ? new Date(terkirimAt) : new Date();
 
   // Jam Order formatted (HH:mm WIB)
+  // Order dari hari sebelumnya diberi keterangan hari/tanggal supaya jelas itu antaran yang terbawa
+  const awalHari = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const selisihHari = isNaN(startDate.getTime()) ? 0 : Math.round((awalHari(new Date()) - awalHari(startDate)) / 86400000);
+  const awalanHari = selisihHari <= 0 ? '' : selisihHari === 1 ? 'Kemarin ' : startDate.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' }) + ' ';
   const jamOrder = isNaN(startDate.getTime())
     ? '-'
-    : startDate.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
+    : awalanHari + startDate.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }) + ' WIB';
 
   // Jam Terkirim formatted (HH:mm WIB) or "Belum Terkirim"
   let jamTerkirim = 'Belum Terkirim';
