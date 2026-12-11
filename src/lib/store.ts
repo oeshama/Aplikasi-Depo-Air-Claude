@@ -274,7 +274,11 @@ export class AppStore {
     const kasbonKembali = pengeluaranLaci.filter(adaMasuk).reduce((acc, p) => acc + (p.nominal || 0), 0);
     const keluar = pengeluaranLaci.filter(p => !adaMasuk(p)).reduce((acc, p) => acc + (p.nominal || 0), 0);
     const diserahkanOwner = this.getSetoranOwner()
-      .filter(s => s.status !== 'dibatalkan' && !s.saat_tutup && dalam(s.waktu))
+      .filter(s => s.status !== 'dibatalkan' && (
+        (!s.saat_tutup && dalam(s.waktu)) ||
+        // setoran tutup shift yang masih dipegang kasir saat shift baru dibuka: keluar dari laci begitu owner menerimanya
+        (s.saat_tutup && s.dibawa_ke_shift_baru && s.status === 'diterima' && dalam(s.diterima_at || s.waktu))
+      ))
       .reduce((acc, s) => acc + (s.nominal || 0), 0);
     return {
       saldoAwal,
@@ -298,8 +302,16 @@ export class AppStore {
   static getSisaLaciShiftTerakhir(): number {
     const terakhir = this.getShiftList().find(s => s.status === 'tutup');
     if (!terakhir) return 0;
-    if (terakhir.sisa_laci_saat_tutup !== undefined) return terakhir.sisa_laci_saat_tutup;
-    return terakhir.saldo_akhir_aktual || 0;
+    const dasar = terakhir.sisa_laci_saat_tutup !== undefined ? terakhir.sisa_laci_saat_tutup : (terakhir.saldo_akhir_aktual || 0);
+    return dasar + this.getSetoranTutupTertunda().reduce((a, s) => a + (s.nominal || 0), 0);
+  }
+
+  // Setoran yang dibuat saat tutup shift terakhir dan belum diterima owner: uangnya masih dipegang kasir,
+  // jadi ikut menjadi saldo awal shift berikutnya.
+  static getSetoranTutupTertunda(): SetoranOwner[] {
+    const terakhir = this.getShiftList().find(s => s.status === 'tutup');
+    if (!terakhir) return [];
+    return this.getSetoranOwner().filter(s => s.saat_tutup && s.status === 'menunggu' && s.shift_id === terakhir.id);
   }
 
   // Kasir menyerahkan uang dari laci ke owner (owner menerima dan memeriksa jumlahnya belakangan)
@@ -1750,10 +1762,16 @@ export class AppStore {
     }).format(amount);
   }
 
-  static getPengeluaran(): Pengeluaran[] {
+  // Semua catatan pengeluaran, termasuk yang sudah dibatalkan (untuk menyimpan dan menampilkan koreksi)
+  static getPengeluaranSemua(): Pengeluaran[] {
     if (typeof window === 'undefined') return [];
     const stored = localStorage.getItem('depo_pengeluaran');
     return stored ? JSON.parse(stored) : [];
+  }
+
+  // Pengeluaran yang berlaku: yang dibatalkan otomatis tidak ikut kas, laba, laporan, maupun batas harian
+  static getPengeluaran(): Pengeluaran[] {
+    return this.getPengeluaranSemua().filter(p => !p.dibatalkan);
   }
 
   static savePengeluaran(data: Pengeluaran[]) {
@@ -1826,14 +1844,71 @@ export class AppStore {
   }
 
   static addPengeluaran(item: Pengeluaran) {
-    const list = this.getPengeluaran();
+    const list = this.getPengeluaranSemua();
     list.unshift(item);
     this.savePengeluaran(list);
   }
 
-  static deletePengeluaran(id: string) {
-    const list = this.getPengeluaran().filter(p => p.id !== id);
+  // Membatalkan catatan pengeluaran yang dobel atau salah. Catatan tetap tersimpan (dengan alasan dan nama pembatal),
+  // tetapi tidak dihitung lagi. Pembelian air baku mengurangi stok kembali; pelunasan hutang toko mengembalikan hutangnya.
+  // Owner/admin bisa membatalkan apa saja; kasir hanya pengeluaran buatannya sendiri pada shift yang masih terbuka.
+  static batalkanPengeluaran(id: string, alasan: string): Pengeluaran {
+    const user = this.getCurrentUser();
+    if (!user) throw new Error('Silakan masuk dulu.');
+    if (!alasan || !alasan.trim()) throw new Error('Alasan pembatalan wajib diisi.');
+    const list = this.getPengeluaranSemua();
+    const p = list.find(x => x.id === id);
+    if (!p) throw new Error('Catatan pengeluaran tidak ditemukan!');
+    if (p.dibatalkan) throw new Error('Pengeluaran ini sudah dibatalkan.');
+    const pemilik = user.role === 'owner' || user.role === 'admin';
+    if (!pemilik) {
+      if (p.kasir_id !== user.id) throw new Error('Kasir hanya bisa membatalkan pengeluaran yang dicatatnya sendiri.');
+      const shift = this.getShiftAktif(user.id);
+      if (!shift || new Date(p.tanggal).getTime() < new Date(shift.waktu_buka).getTime()) {
+        throw new Error('Pengeluaran dari shift yang sudah ditutup hanya bisa dibatalkan owner.');
+      }
+    }
+
+    // Pelunasan hutang toko: hutangnya kembali seperti sebelum dibayar
+    if (p.kategori === 'bayar_hutang_toko') {
+      const hutang = this.getHutangToko();
+      const h = p.hutang_id ? hutang.find(x => x.id === p.hutang_id) : undefined;
+      if (!h) throw new Error('Pelunasan hutang toko lama ini tidak bisa dibatalkan otomatis. Minta bantuan admin aplikasi.');
+      h.total_dibayar = Math.max(0, (h.total_dibayar || 0) - (p.nominal || 0));
+      h.sisa_hutang = Math.min(h.nominal_hutang, (h.sisa_hutang || 0) + (p.nominal || 0));
+      h.status = h.sisa_hutang > 0 ? 'belum_lunas' : 'lunas';
+      this.saveHutangToko(hutang);
+    }
+
+    // Pembelian air baku: stok dan meteran yang tadi bertambah dikurangi lagi
+    if (p.kategori === 'pembelian_air_baku' && (p.volume_air_masuk_liter || 0) > 0) {
+      const peng = this.getPengaturan();
+      const vol = Number(p.volume_air_masuk_liter);
+      this.savePengaturan({
+        ...peng,
+        stok_air_baku_saat_ini: Math.max(0, (peng.stok_air_baku_saat_ini || 0) - vol),
+        meteran_air_awal_liter: Math.max(0, (peng.meteran_air_awal_liter ?? 0) - vol)
+      });
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
+    }
+
+    p.dibatalkan = { oleh: user.nama, waktu: new Date().toISOString(), alasan: alasan.trim() };
     this.savePengeluaran(list);
+
+    if (!pemilik) {
+      this.addNotifikasi({
+        jenis: 'pembatalan_setoran',
+        judul: 'Pengeluaran dibatalkan kasir',
+        pesan: `${user.nama} membatalkan pengeluaran "${p.peruntukan}" sebesar ${this.formatRupiah(p.nominal)}. Alasan: ${alasan.trim()}`,
+        dibuat_oleh: user.nama
+      });
+    }
+    return p;
+  }
+
+  // Dipertahankan agar kode lama tetap jalan; sekarang berarti membatalkan, bukan menghapus.
+  static deletePengeluaran(id: string) {
+    this.batalkanPengeluaran(id, 'Dihapus dari daftar');
   }
 
   static getHutangToko(): HutangToko[] {
@@ -1887,6 +1962,7 @@ export class AppStore {
       nominal: bayar,
       peruntukan: `Pelunasan Hutang Toko - ${target.nama_pihak} (${target.peruntukan})`,
       kategori: 'bayar_hutang_toko',
+      hutang_id: target.id,
       karyawan_id: target.karyawan_id,
       karyawan_nama: target.tipe_pihak === 'karyawan' ? target.nama_pihak : undefined,
       tipe_arus_kas: 'keluar',
@@ -2018,6 +2094,13 @@ export class AppStore {
       total_non_tunai: 0,
       status: 'buka'
     };
+
+    // Setoran tutup shift yang belum diterima ikut dibawa ke shift baru (uangnya masih dipegang kasir)
+    const tertunda = this.getSetoranTutupTertunda();
+    if (tertunda.length > 0) {
+      const ids = new Set(tertunda.map(s => s.id));
+      this.saveSetoranOwner(this.getSetoranOwner().map(s => (ids.has(s.id) ? { ...s, dibawa_ke_shift_baru: true } : s)));
+    }
 
     list.unshift(newShift);
     this.saveShiftList(list);

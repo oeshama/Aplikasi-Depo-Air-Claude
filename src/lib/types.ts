@@ -213,6 +213,7 @@ export interface SetoranOwner {
   dibatalkan_oleh?: string;        // nama yang membatalkan (kasir pengirim atau owner/admin)
   alasan_batal?: string;
   dibatalkan_setelah_diterima?: boolean; // koreksi owner atas setoran yang sudah sempat diterima (dobel atau salah catat)
+  dibawa_ke_shift_baru?: boolean;  // setoran saat tutup shift yang belum diterima ketika shift baru dibuka: uangnya masih dipegang kasir
 }
 
 // Pesanan yang dikirim pelanggan lewat halaman publik /pesan. Selalu menunggu konfirmasi kasir dulu;
@@ -484,6 +485,8 @@ export interface Pengeluaran {
   harga_perolehan_air?: number;
   tips_sopir_pengirim?: number;
   meteran_waktu_diisi_liter?: number;
+  hutang_id?: string;      // pelunasan hutang toko: hutang yang dilunasi (untuk pembatalan)
+  dibatalkan?: { oleh: string; waktu: string; alasan: string }; // dibatalkan (dobel atau salah catat): tidak dihitung lagi
 }
 
 export type TipePihakHutang = 'karyawan' | 'orang_ketiga';

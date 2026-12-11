@@ -347,7 +347,7 @@ export default function BukaShiftModal({ isOpen, onShiftOpened, onClose, onSubmi
               )}
               {sisaLaci > 0 && kasAwal !== modalOwner + sisaLaci && (
                 <div role="status" style={{ marginTop: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                  <span>Sisa laci shift sebelumnya: <strong style={{ color: 'var(--text-main)' }}>{AppStore.formatRupiah(sisaLaci)}</strong></span>
+                  <span>Sisa laci shift sebelumnya: <strong style={{ color: 'var(--text-main)' }}>{AppStore.formatRupiah(sisaLaci)}</strong>{AppStore.getSetoranTutupTertunda().length > 0 && <span> (termasuk {AppStore.formatRupiah(AppStore.getSetoranTutupTertunda().reduce((a, s) => a + (s.nominal || 0), 0))} setoran tutup shift yang belum diterima owner, uangnya masih Anda pegang)</span>}</span>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setKasAwal(modalOwner + sisaLaci)}>{modalOwner > 0 ? 'Tambahkan' : 'Gunakan'}</button>
                 </div>
               )}

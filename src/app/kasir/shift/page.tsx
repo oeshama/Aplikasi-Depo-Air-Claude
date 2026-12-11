@@ -101,8 +101,12 @@ export default function ShiftKasirPage() {
   const selisih = saldoAktual ? saldoAktual - saldoEkspektasiKas : 0;
 
   const handleDeletePengeluaran = (id: string, peruntukan: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus catatan pengeluaran "${peruntukan}"?`)) {
-      AppStore.deletePengeluaran(id);
+    const alasan = window.prompt(`Batalkan pengeluaran "${peruntukan}"?\nUangnya kembali dihitung di laci.\n\nTulis alasan (mis. dobel atau salah catat):`, '');
+    if (alasan === null) return;
+    try {
+      AppStore.batalkanPengeluaran(id, alasan);
+    } catch (e: any) {
+      alert(e?.message || 'Gagal membatalkan.');
     }
   };
 
@@ -415,7 +419,7 @@ export default function ShiftKasirPage() {
                             onClick={() => handleDeletePengeluaran(item.id, item.peruntukan)}
                             className="btn btn-danger btn-sm"
                             style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                            title="Hapus Pengeluaran"
+                            title="Batalkan pengeluaran (dobel atau salah)"
                           >
                             <Trash2 size={13} />
                           </button>

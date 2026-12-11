@@ -121,7 +121,10 @@ export const TOPIK: Topik[] = [
       'Isi "Meteran Air Awal Depo" sesuai angka di meteran air. Kalau diminta, foto meterannya.',
       'Tekan "Buka Shift Kasir & Cek Struk". Struk pembukaan bisa dicetak atau dikirim ke owner lewat WhatsApp.',
     ],
-    tips: ['Kalau owner sudah menyiapkan "modal untuk laci", angkanya muncul otomatis di kolom modal awal.'],
+    tips: [
+      'Kalau owner sudah menyiapkan "modal untuk laci", angkanya muncul otomatis di kolom modal awal.',
+      'Kalau Anda menyerahkan uang ke owner saat tutup shift dan owner belum menerimanya, uang itu masih Anda pegang. Karena itu "Sisa laci shift sebelumnya" sudah ikut menghitungnya, dan tertulis berapa bagian yang belum diterima owner. Kalau owner kemudian menerimanya, uang itu keluar dari laci shift ini. Kalau salah, Anda bisa membatalkannya di "Serahkan uang ke owner" (uangnya tetap di laci).',
+    ],
   },
   {
     id: 'menjual', kelompok: 'Kasir: transaksi harian', judul: 'Menjual: dari memilih produk sampai struk', peran: KASIR,
@@ -218,7 +221,10 @@ export const TOPIK: Topik[] = [
       'Kalau owner membatasi pengeluaran lain-lain per shift, di atas formulir terlihat batasnya dan yang sudah terpakai. Pengeluaran yang melewati batas tidak langsung tercatat: Anda diminta mengirim permintaan, lalu menunggu owner menyetujui. Statusnya (menunggu, disetujui, ditolak) terlihat di atas formulir yang sama.',
     ],
     tips: ['Pilihan Gaji, Ongkir, dan Konsumsi / Uang Makan hanya muncul kalau owner mengizinkan Anda membayarnya. Kalau tidak muncul, minta owner yang membayarnya.'],
-    hati: ['Pengeluaran dari uang laci mengurangi uang yang seharusnya ada di laci saat tutup shift. Jangan lupa mencatat, supaya tidak muncul selisih.'],
+    hati: [
+      'Pengeluaran dari uang laci mengurangi uang yang seharusnya ada di laci saat tutup shift. Jangan lupa mencatat, supaya tidak muncul selisih.',
+      'Kalau pengeluaran tercatat dobel atau salah, buka "Rekap Shift" lalu tekan tombol tempat sampah di baris pengeluaran itu. Tulis alasannya. Pengeluaran itu tidak dihitung lagi dan owner mendapat pemberitahuan. Kasir hanya bisa membatalkan pengeluaran buatannya sendiri di shift yang masih terbuka. Yang lebih lama dibatalkan owner.',
+    ],
   },
   {
     id: 'hutang-toko', kelompok: 'Kasir: uang dan shift', judul: 'Mencatat hutang toko', peran: KASIR,
@@ -665,6 +671,8 @@ export const TOPIK: Topik[] = [
     tips: [
       'Rekap selisih per kasir terlihat di Dashboard Owner dan di Laporan PDF.',
       'Setoran yang SUDAH diterima atau sudah dicatat tapi ternyata dobel atau salah bisa dikoreksi di bagian "Koreksi setoran (dobel atau salah catat)" di halaman Keuangan Owner. Tekan "Buka daftar setoran". Catatan yang kemungkinan dobel ditandai merah.',
+      'Pengeluaran yang dobel atau salah catat juga muncul di daftar yang sama. Tekan "Batalkan" dan tulis alasan: uangnya kembali dihitung di kas, dan catatan itu tidak ikut laba dan laporan lagi. Pembelian air baku yang dibatalkan mengurangi stok air baku kembali, dan pelunasan hutang toko yang dibatalkan mengembalikan hutangnya.',
+      'Setoran yang dibuat saat tutup shift (ditulis "saat tutup shift") juga bisa dibatalkan di sini, dan yang belum diterima bisa dibatalkan di "Setoran dari kasir". Rekap shift yang sudah ditutup tidak berubah, hanya kas besar dan laci.',
       'Untuk setoran kasir: tekan "Batalkan", tulis alasan. Uangnya kembali dihitung di laci kasir dan keluar dari kas besar. Untuk setoran kurir: "Batalkan" atau "Ubah nominal". Alasan dan nama yang mengoreksi tersimpan, dan kasir melihat statusnya di riwayat.',
       'Kalau yang dobel adalah pesanan yang sudah terkirim, batalkan lewat Dashboard Owner, tab Riwayat (lihat topik "Membatalkan pesanan yang sudah terkirim").',
     ],

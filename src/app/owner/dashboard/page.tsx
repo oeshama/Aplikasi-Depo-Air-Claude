@@ -1139,13 +1139,17 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         <td style={{ padding: '10px', textAlign: 'center' }}>
                           <button 
                             onClick={() => {
-                              if (confirm(`Hapus catatan pengeluaran "${item.peruntukan}"?`)) {
-                                AppStore.deletePengeluaran(item.id);
+                              const alasan = window.prompt(`Batalkan pengeluaran "${item.peruntukan}" sebesar ${AppStore.formatRupiah(item.nominal)}?\nUangnya dikembalikan ke hitungan kas.\n\nTulis alasan (mis. dobel atau salah catat):`, '');
+                              if (alasan === null) return;
+                              try {
+                                AppStore.batalkanPengeluaran(item.id, alasan);
+                              } catch (e: any) {
+                                alert(e?.message || 'Gagal membatalkan.');
                               }
                             }}
                             className="btn btn-danger btn-sm"
                             style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                            title="Hapus Pengeluaran"
+                            title="Batalkan pengeluaran (dobel atau salah)"
                           >
                             <Trash2 size={13} />
                           </button>

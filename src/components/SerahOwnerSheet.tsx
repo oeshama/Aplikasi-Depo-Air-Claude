@@ -40,7 +40,7 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
   const laci = AppStore.getKasLaciAktif();
   const saldoLaci = laci ? Math.max(0, laci.ekspektasi) : 0;
   const riwayat = AppStore.getSetoranOwner()
-    .filter(s => s.jenis === 'serah_kasir' && (!shift || s.shift_id === shift.id))
+    .filter(s => s.jenis === 'serah_kasir' && (!shift || s.shift_id === shift.id || (s.saat_tutup && s.dibawa_ke_shift_baru && s.status === 'menunggu')))
     .slice(0, 6);
 
   const handleSerah = (abaikanSerupa = false) => {
@@ -65,8 +65,8 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
 
   const handleBatal = (id: string) => {
     try {
-      AppStore.batalkanSetoranOwner(id);
-      alert('Penyerahan dibatalkan. Uangnya kembali dihitung di laci.');
+      const s = AppStore.batalkanSetoranOwner(id);
+      alert(s.saat_tutup ? 'Penyerahan dibatalkan. Uangnya tetap ada di laci.' : 'Penyerahan dibatalkan. Uangnya kembali dihitung di laci.');
     } catch (err: any) {
       alert(err.message || 'Gagal membatalkan.');
     }
@@ -140,6 +140,9 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
                     {new Date(s.waktu).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     {s.catatan ? ` - ${s.catatan}` : ''}
                   </div>
+                  {s.saat_tutup && s.dibawa_ke_shift_baru && s.status === 'menunggu' && (
+                    <div style={{ fontSize: '0.78rem', color: 'var(--c-amber)', marginTop: '2px' }}>Dari tutup shift sebelumnya. Uangnya masih Anda pegang dan ikut saldo awal shift ini.</div>
+                  )}
                   {s.status === 'menunggu' && (
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleBatal(s.id)} style={{ marginTop: '8px' }}>
                       <Undo2 size={14} aria-hidden="true" /> Batalkan
