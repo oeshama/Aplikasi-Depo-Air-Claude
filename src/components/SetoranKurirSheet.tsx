@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { SetoranKurir } from '@/lib/types';
 import { X, Check, Pencil, Truck } from 'lucide-react';
@@ -20,6 +20,7 @@ export default function SetoranKurirSheet({ isOpen, onClose }: SetoranKurirSheet
   const [koreksiId, setKoreksiId] = useState<string | null>(null);
   const [nominalBaru, setNominalBaru] = useState<number>(0);
   const [alasan, setAlasan] = useState<string>('');
+  const kunciSimpan = useRef<boolean>(false); // cegah dobel ketuk
 
   // Muat ulang tampilan saat data berubah (mis. kurir baru mengonfirmasi antaran)
   useEffect(() => {
@@ -69,12 +70,21 @@ export default function SetoranKurirSheet({ isOpen, onClose }: SetoranKurirSheet
   const riwayat: SetoranKurir[] = AppStore.getSetoranKurir().slice(0, 8);
   const sisaSetelah = kurir ? Math.max(0, kurir.saldo - nominal) : 0;
 
-  const handleTerima = () => {
+  const handleTerima = (abaikanSerupa = false) => {
+    if (kunciSimpan.current) return;
+    kunciSimpan.current = true;
+    setTimeout(() => { kunciSimpan.current = false; }, 2500);
     try {
-      const s = AppStore.tambahSetoran(kurirId, nominal, catatan);
-      alert(`Setoran ${AppStore.formatRupiah(s.nominal)} dari ${s.kurir_nama} berhasil dicatat dan masuk kas laci.`);
+      const s = AppStore.tambahSetoran(kurirId, nominal, catatan, { abaikanSerupa });
       setCatatan('');
+      onClose(); // kembali ke layar utama supaya tidak terketuk dua kali
+      alert(`Setoran ${AppStore.formatRupiah(s.nominal)} dari ${s.kurir_nama} berhasil dicatat dan masuk kas laci.`);
     } catch (err: any) {
+      if (err?.kode === 'dobel_hari_ini') {
+        kunciSimpan.current = false;
+        if (window.confirm('SETORAN MIRIP DOBEL?\n\n' + err.message)) handleTerima(true);
+        return;
+      }
       alert(err.message || 'Gagal mencatat setoran.');
     }
   };
@@ -180,7 +190,7 @@ export default function SetoranKurirSheet({ isOpen, onClose }: SetoranKurirSheet
                 <label className="form-label" htmlFor="catatan-setoran" style={{ marginTop: '4px' }}>Catatan (opsional)</label>
                 <input id="catatan-setoran" type="text" className="form-input" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: setoran siang" />
 
-                <button type="button" className="btn btn-success btn-lg" onClick={handleTerima} style={{ width: '100%', marginTop: '14px' }}>
+                <button type="button" className="btn btn-success btn-lg" onClick={() => handleTerima()} style={{ width: '100%', marginTop: '14px' }}>
                   <Check size={20} aria-hidden="true" /> Terima setoran
                 </button>
               </div>

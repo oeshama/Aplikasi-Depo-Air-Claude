@@ -303,7 +303,7 @@ export class AppStore {
   }
 
   // Kasir menyerahkan uang dari laci ke owner (owner menerima dan memeriksa jumlahnya belakangan)
-  static serahkanKeOwner(nominal: number, catatan?: string): SetoranOwner {
+  static serahkanKeOwner(nominal: number, catatan?: string, opsi?: { abaikanSerupa?: boolean }): SetoranOwner {
     const shift = this.getShiftAktif();
     if (!shift) throw new Error('Belum ada shift yang dibuka.');
     const jumlah = Math.round(nominal);
@@ -312,6 +312,12 @@ export class AppStore {
     if (laci && jumlah > laci.ekspektasi) {
       throw new Error(`Uang di laci hanya ${this.formatRupiah(laci.ekspektasi)}, tidak cukup untuk menyerahkan ${this.formatRupiah(jumlah)}.`);
     }
+    // Penjaga dobel: jumlah yang sama dari kasir yang sama di hari yang sama (yang sudah dibatalkan tidak dihitung)
+    const hariIni = this.tanggalHariIni();
+    const serupa = this.getSetoranOwner().find(x => x.jenis === 'serah_kasir' && x.kasir_id === shift.kasir_id && x.status !== 'dibatalkan'
+      && x.nominal === jumlah && this.tanggalDariIso(x.waktu) === hariIni);
+    if (serupa) this.tolakDobel(serupa.waktu, jumlah, 'Penyerahan ke owner', opsi);
+
     const user = this.getCurrentUser();
     const s: SetoranOwner = {
       id: `sto-${Date.now()}`,
@@ -1391,7 +1397,7 @@ export class AppStore {
   }
 
   // Kasir menerima setoran uang dari kurir
-  static tambahSetoran(kurirId: string, nominal: number, catatan?: string): SetoranKurir {
+  static tambahSetoran(kurirId: string, nominal: number, catatan?: string, opsi?: { abaikanSerupa?: boolean }): SetoranKurir {
     const kurir = this.getSaldoKurirList().find(k => k.kurir_id === kurirId);
     if (!kurir) throw new Error('Kurir tidak ditemukan!');
     const jumlah = Math.round(nominal);
@@ -1399,6 +1405,11 @@ export class AppStore {
     if (jumlah > kurir.saldo) {
       throw new Error(`Setoran (${this.formatRupiah(jumlah)}) melebihi uang yang dibawa kurir (${this.formatRupiah(kurir.saldo)}).`);
     }
+
+    // Penjaga dobel: jumlah yang sama dari kurir yang sama di hari yang sama (yang sudah dibatalkan tidak dihitung)
+    const hariIni = this.tanggalHariIni();
+    const serupa = this.getSetoranKurir().find(x => x.kurir_id === kurir.kurir_id && !x.dibatalkan && x.nominal === jumlah && this.tanggalDariIso(x.tanggal) === hariIni);
+    if (serupa) this.tolakDobel(serupa.tanggal, jumlah, `Setoran ${kurir.kurir_nama}`, opsi);
 
     const user = this.getCurrentUser();
     const setoran: SetoranKurir = {
@@ -1415,6 +1426,45 @@ export class AppStore {
     list.unshift(setoran);
     this.saveSetoranKurir(list);
     return setoran;
+  }
+
+  // Tanggal lokal (YYYY-MM-DD) dari waktu ISO
+  static tanggalDariIso(iso: string): string {
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+
+  // Menolak catatan yang tampak dobel. Kurang dari 30 menit: ditolak mutlak. Lebih lama di hari yang sama: ditolak kecuali
+  // pemanggil mengizinkan (layar bertanya dulu ke pengguna). Kode galat dipakai layar untuk memutuskan.
+  private static tolakDobel(waktuIso: string, nominal: number, apa: string, opsi?: { abaikanSerupa?: boolean }): void {
+    const menit = Math.max(0, Math.floor((Date.now() - new Date(waktuIso).getTime()) / 60000));
+    if (menit >= 30 && opsi?.abaikanSerupa) return;
+    const jam = new Date(waktuIso).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
+    const dasar = `${apa} sebesar ${this.formatRupiah(nominal)} sudah tercatat hari ini pukul ${jam}`;
+    const galat: any = new Error(menit < 30
+      ? `${dasar} (${menit} menit lalu). Tidak dicatat lagi supaya tidak dobel. Kalau yang tadi salah, batalkan dulu yang lama.`
+      : `${dasar}. Tekan OK hanya kalau ini memang setoran yang berbeda.`);
+    galat.kode = menit < 30 ? 'dobel_baru' : 'dobel_hari_ini';
+    throw galat;
+  }
+
+  // Koreksi owner/admin: batalkan setoran kasir ke owner yang SUDAH diterima (dobel atau salah catat).
+  // Uangnya kembali dihitung di laci kasir dan keluar dari kas besar; alasan dan nama pembatal tersimpan.
+  static batalkanSetoranDiterima(id: string, alasan: string): SetoranOwner {
+    const user = this.getCurrentUser();
+    if (!user || (user.role !== 'owner' && user.role !== 'admin')) throw new Error('Hanya owner atau admin yang bisa mengoreksi setoran yang sudah diterima.');
+    if (!alasan || !alasan.trim()) throw new Error('Isi alasan koreksi dulu.');
+    const list = this.getSetoranOwner();
+    const s = list.find(x => x.id === id);
+    if (!s) throw new Error('Data setoran tidak ditemukan!');
+    if (s.status !== 'diterima') throw new Error('Hanya setoran yang sudah diterima yang bisa dikoreksi dengan cara ini.');
+    s.status = 'dibatalkan';
+    s.dibatalkan_oleh = user.nama;
+    s.alasan_batal = alasan.trim();
+    s.dibatalkan_setelah_diterima = true;
+    this.saveSetoranOwner(list);
+    return s;
   }
 
   // Koreksi setoran (nominal baru 0 = batalkan). Owner otomatis mendapat pemberitahuan.

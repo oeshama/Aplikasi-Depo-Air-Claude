@@ -6,6 +6,7 @@ import { SetoranOwner, Pengeluaran } from '@/lib/types';
 import PeganganOwnerSection from '@/components/PeganganOwnerSection';
 import PengeluaranOwnerSheet from '@/components/PengeluaranOwnerSheet';
 import HutangTokoOwnerSheet from '@/components/HutangTokoOwnerSheet';
+import KoreksiKeuanganSection from '@/components/KoreksiKeuanganSection';
 import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import LaporanSelisihKasir from '@/components/LaporanSelisihKasir';
 import { Wallet, Receipt, HandCoins, Check, Truck, Store, Landmark, X, Plus, ArrowLeftRight } from 'lucide-react';
@@ -282,6 +283,8 @@ export default function KeuanganOwnerPage() {
           </div>
         )}
       </section>
+
+      <KoreksiKeuanganSection />
 
       <section aria-labelledby="judul-hutang-toko" style={{ marginBottom: '24px' }}>
         {judulBagian('judul-hutang-toko', 'Hutang toko')}

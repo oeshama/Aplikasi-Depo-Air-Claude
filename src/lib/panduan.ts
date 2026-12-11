@@ -184,8 +184,13 @@ export const TOPIK: Topik[] = [
       'Tekan "Lainnya", lalu "Setoran kurir". Di situ terlihat uang yang masih dibawa tiap kurir.',
       'Pilih kurir dan isi jumlah uang yang benar-benar Anda terima, lalu simpan.',
       'Uang yang diterima masuk ke hitungan kas laci.',
+      'Setelah berhasil, layar kembali ke layar utama. Tidak perlu menekan simpan lagi.',
     ],
     tips: ['Kurir boleh menyetor kapan saja dan berapa saja, tidak harus sekaligus.'],
+    hati: [
+      'Aplikasi menolak setoran dengan jumlah yang sama dari kurir yang sama di hari yang sama kalau baru tercatat kurang dari 30 menit. Kalau sudah lebih lama, aplikasi bertanya dulu. Tekan OK hanya kalau itu memang setoran yang berbeda.',
+      'Kalau terlanjur dobel, minta owner membatalkannya di Keuangan Owner, bagian "Koreksi setoran".',
+    ],
   },
   {
     id: 'bayar-utang', kelompok: 'Kasir: transaksi harian', judul: 'Pelanggan membayar hutang', peran: KASIR,
@@ -234,8 +239,12 @@ export const TOPIK: Topik[] = [
       'Isi jumlah uang yang Anda serahkan, lalu simpan. Uang laci langsung berkurang di hitungan.',
       'Owner akan menerimanya di aplikasinya dan mencocokkan jumlahnya.',
       'Kalau salah ketik dan owner belum menerima, Anda masih bisa membatalkannya.',
+      'Setelah berhasil, layar kembali ke layar utama.',
     ],
-    hati: ['Serahkan uang sesuai angka yang Anda catat. Selisih saat owner menghitung akan dicatat atas nama Anda.'],
+    hati: [
+      'Serahkan uang sesuai angka yang Anda catat. Selisih saat owner menghitung akan dicatat atas nama Anda.',
+      'Aplikasi menolak penyerahan dengan jumlah yang sama di hari yang sama kalau baru tercatat kurang dari 30 menit. Kalau sudah lebih lama, aplikasi bertanya dulu. Kalau yang tadi salah, batalkan yang lama atau minta owner mengoreksinya.',
+    ],
   },
   {
     id: 'pegangan-kasir', kelompok: 'Kasir: uang dan shift', judul: 'Uang pegangan dari owner', peran: KASIR,
@@ -653,7 +662,12 @@ export const TOPIK: Topik[] = [
       'Kalau setoran itu salah atau dobel, jangan diterima. Tekan "Batalkan setoran (salah atau dobel)", lalu tulis alasannya. Uangnya kembali dihitung di laci kasir, dan kasir melihat alasannya di riwayat penyerahannya.',
       'Untuk mengambil uang langsung dari laci, pakai "Ambil uang dari laci": isi jumlah dan catatan, lalu "Catat pengambilan". Ini langsung sah tanpa menunggu kasir.',
     ],
-    tips: ['Rekap selisih per kasir terlihat di Dashboard Owner dan di Laporan PDF.'],
+    tips: [
+      'Rekap selisih per kasir terlihat di Dashboard Owner dan di Laporan PDF.',
+      'Setoran yang SUDAH diterima atau sudah dicatat tapi ternyata dobel atau salah bisa dikoreksi di bagian "Koreksi setoran (dobel atau salah catat)" di halaman Keuangan Owner. Tekan "Buka daftar setoran". Catatan yang kemungkinan dobel ditandai merah.',
+      'Untuk setoran kasir: tekan "Batalkan", tulis alasan. Uangnya kembali dihitung di laci kasir dan keluar dari kas besar. Untuk setoran kurir: "Batalkan" atau "Ubah nominal". Alasan dan nama yang mengoreksi tersimpan, dan kasir melihat statusnya di riwayat.',
+      'Kalau yang dobel adalah pesanan yang sudah terkirim, batalkan lewat Dashboard Owner, tab Riwayat (lihat topik "Membatalkan pesanan yang sudah terkirim").',
+    ],
   },
   {
     id: 'batal-terkirim', kelompok: 'Owner: keuangan', judul: 'Membatalkan pesanan yang sudah terkirim (dobel atau salah)', peran: OWNER,

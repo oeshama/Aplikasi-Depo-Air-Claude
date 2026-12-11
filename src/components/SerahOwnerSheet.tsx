@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { X, HandCoins, Undo2 } from 'lucide-react';
 
@@ -15,6 +15,7 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
   const [, setTick] = useState(0);
   const [nominal, setNominal] = useState<number>(0);
   const [catatan, setCatatan] = useState<string>('');
+  const kunciSimpan = useRef<boolean>(false); // cegah dobel ketuk
 
   useEffect(() => {
     if (!isOpen) return;
@@ -42,13 +43,22 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
     .filter(s => s.jenis === 'serah_kasir' && (!shift || s.shift_id === shift.id))
     .slice(0, 6);
 
-  const handleSerah = () => {
+  const handleSerah = (abaikanSerupa = false) => {
+    if (kunciSimpan.current) return;
+    kunciSimpan.current = true;
+    setTimeout(() => { kunciSimpan.current = false; }, 2500);
     try {
-      const s = AppStore.serahkanKeOwner(nominal, catatan);
-      alert(`${AppStore.formatRupiah(s.nominal)} dicatat diserahkan ke owner. Uang laci berkurang, owner akan menerimanya.`);
+      const s = AppStore.serahkanKeOwner(nominal, catatan, { abaikanSerupa });
       setNominal(0);
       setCatatan('');
+      onClose(); // kembali ke layar utama supaya tidak terketuk dua kali
+      alert(`${AppStore.formatRupiah(s.nominal)} dicatat diserahkan ke owner. Uang laci berkurang, owner akan menerimanya.`);
     } catch (err: any) {
+      if (err?.kode === 'dobel_hari_ini') {
+        kunciSimpan.current = false;
+        if (window.confirm('SETORAN MIRIP DOBEL?\n\n' + err.message)) handleSerah(true);
+        return;
+      }
       alert(err.message || 'Gagal mencatat penyerahan.');
     }
   };
@@ -106,7 +116,7 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
               <label className="form-label" htmlFor="catatan-serah" style={{ marginTop: '10px' }}>Catatan (opsional)</label>
               <input id="catatan-serah" type="text" className="form-input" value={catatan} onChange={(e) => setCatatan(e.target.value)} placeholder="Contoh: setoran siang" />
 
-              <button type="button" className="btn btn-success btn-lg" onClick={handleSerah} style={{ width: '100%', marginTop: '14px' }}>
+              <button type="button" className="btn btn-success btn-lg" onClick={() => handleSerah()} style={{ width: '100%', marginTop: '14px' }}>
                 <HandCoins size={20} aria-hidden="true" /> Serahkan ke owner
               </button>
             </div>

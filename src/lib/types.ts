@@ -212,6 +212,7 @@ export interface SetoranOwner {
   catatan?: string;
   dibatalkan_oleh?: string;        // nama yang membatalkan (kasir pengirim atau owner/admin)
   alasan_batal?: string;
+  dibatalkan_setelah_diterima?: boolean; // koreksi owner atas setoran yang sudah sempat diterima (dobel atau salah catat)
 }
 
 // Pesanan yang dikirim pelanggan lewat halaman publik /pesan. Selalu menunggu konfirmasi kasir dulu;
