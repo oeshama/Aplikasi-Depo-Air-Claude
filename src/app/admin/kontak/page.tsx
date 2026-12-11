@@ -3,10 +3,11 @@
 import React, { useState, useEffect } from 'react';
 import { Kontak, TipeKontak, Pesanan, PengaturanDepo, ZoneOngkir, Produk } from '@/lib/types';
 import ZonaSelect from '@/components/ZonaSelect';
+import EksporPelangganSheet from '@/components/EksporPelangganSheet';
 import LokasiField from '@/components/LokasiField';
 import { koordinatValid, urlGoogleMaps } from '@/lib/geo';
 import { AppStore } from '@/lib/store';
-import { Users, UserPlus, Phone, MapPin, Search, Edit3, Trash2, Shield, X, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Download, Users, UserPlus, Phone, MapPin, Search, Edit3, Trash2, Shield, X, Check, ChevronDown, ChevronUp } from 'lucide-react';
 
 export default function AdminKontakPage() {
   const [kontakList, setKontakList] = useState<Kontak[]>([]);
@@ -14,6 +15,7 @@ export default function AdminKontakPage() {
   const [pengaturan, setPengaturan] = useState<PengaturanDepo>(AppStore.getPengaturan());
   const [search, setSearch] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [showEkspor, setShowEkspor] = useState(false);
   
   // Modal / Form state
   const [showModal, setShowModal] = useState(false);
@@ -185,9 +187,14 @@ export default function AdminKontakPage() {
             Kelola data kontak, nomor WhatsApp, alamat pengiriman, dan catatan limit hutang.
           </p>
         </div>
-        <button onClick={openAddModal} className="btn btn-primary">
-          <UserPlus size={18} /> Tambah Kontak Baru
-        </button>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button type="button" onClick={() => setShowEkspor(true)} className="btn btn-secondary" aria-haspopup="dialog">
+            <Download size={18} /> Ekspor / Backup
+          </button>
+          <button onClick={openAddModal} className="btn btn-primary">
+            <UserPlus size={18} /> Tambah Kontak Baru
+          </button>
+        </div>
       </div>
 
       {/* Filter & Search */}
@@ -205,6 +212,8 @@ export default function AdminKontakPage() {
           />
         </div>
       </div>
+
+      <EksporPelangganSheet isOpen={showEkspor} onClose={() => setShowEkspor(false)} />
 
       {/* Modal Form Add/Edit */}
       {showModal && (

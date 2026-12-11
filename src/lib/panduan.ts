@@ -371,8 +371,12 @@ export const TOPIK: Topik[] = [
       '"Batas hutang" menentukan berapa boleh berhutang. Rp 0 artinya tidak boleh berhutang.',
       '"Harga khusus (opsional)" dipakai untuk pelanggan atau reseller yang harganya berbeda dari harga umum. Isi hanya produk yang berbeda, sisanya memakai harga umum.',
       'Simpan. Harga khusus otomatis dipakai saat kasir memilih pelanggan itu, tanpa muncul di daftar produk.',
+      'Untuk cadangan atau laporan, tekan "Ekspor / Backup" di bagian atas. Pilih Excel (.xlsx) untuk dibuka di Excel atau Google Sheets, CSV untuk impor ke Google Sheets, atau Backup lengkap (JSON) sebagai cadangan. Berkas memuat nama, nomor HP, alamat, zona, latitude dan longitude, tautan Google Maps, hutang, harga khusus, dan ringkasan pembelian.',
     ],
-    tips: ['Lokasi di peta bisa disimpan dari data pelanggan, atau oleh kurir saat mengantar.'],
+    tips: [
+      'Lokasi di peta bisa disimpan dari data pelanggan, atau oleh kurir saat mengantar.',
+      'Berkas ekspor berisi data pribadi pelanggan. Simpan di tempat aman dan jangan dibagikan sembarangan. Pelanggan umum (walk-in) tidak ikut diekspor.',
+    ],
   },
   {
     id: 'peta', kelompok: 'Pelanggan dan peta', judul: 'Peta Pelanggan', peran: KASIR_ADMIN,
