@@ -62,11 +62,14 @@ interface RemoteRow {
   updated_at: string;
 }
 
+// Antrean hanya mencatat record MANA yang berubah, bukan salinan isinya: isinya diambil dari data lokal saat dikirim.
+// (Salinan isi, apalagi foto, membuat penyimpanan HP penuh.) `data` hanya ada di antrean lama.
 interface PendingChange {
   collection: string;
   id: string;
-  data: any;
+  data?: any;
   deleted: boolean;
+  v?: string;           // penanda versi: berubah setiap record diubah lagi
 }
 
 export interface SyncStatus {
@@ -85,6 +88,8 @@ const POLL_INTERVAL_MS = 60000;   // jalur cadangan; perubahan biasanya datang l
 const PULL_FULL_ULANG_MS = 120000; // perangkat yang belum terverifikasi tidak boleh menarik semua data lebih sering dari ini
 const INIT_TIMEOUT_MS = 15000;
 const VERIFIED_KEY = 'depo_sync_verified';
+const REPAIR_KEY = 'depo_sync_repair_1';  // pemeriksaan sekali: data yang gagal terkirim saat penyimpanan penuh
+const FOTO_KEY = 'depo_foto_meter';
 
 // Mode akun: sebuah perangkat dianggap "terverifikasi" setelah pernah benar-benar membaca data toko dari server
 // (ada baris pengaturan). Sebelum itu, server yang tampak kosong bisa berarti "akun ini belum diberi izin baca",
@@ -139,12 +144,75 @@ function readJSON<T>(key: string, fallback: T): T {
 
 const queueKey = (collection: string, id: string) => `${collection}|${id}`;
 
+// Dipakai hanya bila penyimpanan HP benar-benar penuh, supaya antrean tidak hilang selama aplikasi masih terbuka
+let antreanMemori: Record<string, PendingChange> | null = null;
+
 function loadQueue(): Record<string, PendingChange> {
+  if (antreanMemori) return { ...antreanMemori };
   return readJSON<Record<string, PendingChange>>(QUEUE_KEY, {});
 }
 
 function saveQueue(queue: Record<string, PendingChange>) {
-  localStorage.setItem(QUEUE_KEY, JSON.stringify(queue));
+  const isi = JSON.stringify(queue);
+  try {
+    localStorage.setItem(QUEUE_KEY, isi);
+    antreanMemori = null;
+  } catch {
+    try {
+      lepasFotoTerkirim(queue);
+      localStorage.setItem(QUEUE_KEY, isi);
+      antreanMemori = null;
+    } catch {
+      antreanMemori = queue;
+    }
+  }
+}
+
+// Buang isi gambar foto meter yang sudah ada di server (diambil lagi saat dilihat). Foto yang belum terkirim disimpan.
+function tanpaFotoTerkirim(list: any[], queue: Record<string, PendingChange>): any[] {
+  return list.map(f => (f && f.gambar && !queue[queueKey('foto_meter', String(f.id))]) ? { ...f, gambar: '' } : f);
+}
+
+function lepasFotoTerkirim(queue: Record<string, PendingChange> = loadQueue()) {
+  const list = readJSON<any[]>(FOTO_KEY, []);
+  if (!Array.isArray(list) || !list.some(f => f?.gambar && !queue[queueKey('foto_meter', String(f.id))])) return;
+  localStorage.setItem(FOTO_KEY, JSON.stringify(tanpaFotoTerkirim(list, queue)));
+}
+
+// Simpan ke penyimpanan HP; bila penuh, kosongkan ruang dari foto yang sudah ada di server lalu coba lagi
+export function simpanAman(key: string, isi: string) {
+  try {
+    localStorage.setItem(key, isi);
+  } catch {
+    if (isSupabaseConfigured) lepasFotoTerkirim();
+    try {
+      localStorage.setItem(key, isi);
+    } catch {
+      throw new Error('Penyimpanan HP penuh. Tutup aplikasi, buka lagi dengan internet menyala, lalu ulangi.');
+    }
+  }
+}
+
+// Antrean lama menyimpan salinan isi record; buang salinannya bila datanya masih ada di lokal
+function rampingkanAntrean() {
+  const queue = loadQueue();
+  const cache = new Map<string, Map<string, any>>();
+  let berubah = false;
+  for (const q of Object.values(queue)) {
+    if (q.data === undefined) continue;
+    const def = byCollection.get(q.collection);
+    if (!def) continue;
+    if (!cache.has(def.key)) cache.set(def.key, toRecords(def, readJSON<any>(def.key, null)));
+    if (q.deleted || cache.get(def.key)!.has(q.id)) { delete q.data; berubah = true; }
+  }
+  if (berubah) saveQueue(queue);
+}
+
+export async function ambilFotoMeter(id: string): Promise<string> {
+  if (!supabase) return '';
+  const { data, error } = await supabase.from(TABLE).select('data').eq('collection', 'foto_meter').eq('id', id).maybeSingle();
+  if (error) throw error;
+  return (data as any)?.data?.gambar || '';
 }
 
 // Ubah isi satu key localStorage menjadi Map id -> record, urut dari yang paling lama
@@ -202,16 +270,19 @@ function queueDiff(def: CollectionDef, oldValue: any, newValue: any): boolean {
   const queue = loadQueue();
   let changed = false;
 
+  const versi = () => `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   newRecords.forEach((item, id) => {
     const prev = oldRecords.get(id);
+    // Foto yang gambarnya sudah dilepas dari HP tidak boleh menimpa foto di server dengan gambar kosong
+    if (def.collection === 'foto_meter' && !item.gambar) return;
     if (prev === undefined || !same(prev, item)) {
-      queue[queueKey(def.collection, id)] = { collection: def.collection, id, data: item, deleted: false };
+      queue[queueKey(def.collection, id)] = { collection: def.collection, id, deleted: false, v: versi() };
       changed = true;
     }
   });
   oldRecords.forEach((item, id) => {
     if (!newRecords.has(id)) {
-      queue[queueKey(def.collection, id)] = { collection: def.collection, id, data: item, deleted: true };
+      queue[queueKey(def.collection, id)] = { collection: def.collection, id, deleted: true, v: versi() };
       changed = true;
     }
   });
@@ -259,11 +330,22 @@ async function flush(): Promise<void> {
     const device = deviceId();
     for (let i = 0; i < entries.length; i += PUSH_CHUNK) {
       const chunk = entries.slice(i, i + PUSH_CHUNK);
-      const { error } = await supabase.from(TABLE).upsert(
-        chunk.map(c => ({ collection: c.collection, id: c.id, data: c.data, deleted: c.deleted, device_id: device })),
-        { onConflict: 'collection,id' }
-      );
-      if (error) throw error;
+      const cache = new Map<string, Map<string, any>>();
+      const baris: any[] = [];
+      for (const c of chunk) {
+        let data: any = { id: c.id };
+        if (!c.deleted) {
+          const def = byCollection.get(c.collection);
+          if (def && !cache.has(def.key)) cache.set(def.key, toRecords(def, readJSON<any>(def.key, null)));
+          data = (def && cache.get(def.key)!.get(c.id)) ?? c.data;
+          if (data === undefined || (c.collection === 'foto_meter' && !data.gambar)) continue; // tidak ada yang bisa dikirim
+        }
+        baris.push({ collection: c.collection, id: c.id, data, deleted: c.deleted, device_id: device });
+      }
+      if (baris.length > 0) {
+        const { error } = await supabase.from(TABLE).upsert(baris, { onConflict: 'collection,id' });
+        if (error) throw error;
+      }
 
       // Hapus dari antrean hanya jika record tidak berubah lagi selama dikirim
       const latest = loadQueue();
@@ -272,6 +354,7 @@ async function flush(): Promise<void> {
         if (latest[k] && same(latest[k], c)) delete latest[k];
       }
       saveQueue(latest);
+      if (chunk.some(c => c.collection === 'foto_meter')) lepasFotoTerkirim(latest);
     }
     setOnline(true);
   } catch (err) {
@@ -290,7 +373,8 @@ async function flush(): Promise<void> {
 // ---------- terima perubahan dari perangkat lain ----------
 
 function writeLocal(def: CollectionDef, value: any) {
-  localStorage.setItem(def.key, JSON.stringify(value));
+  const isi = def.key === FOTO_KEY && Array.isArray(value) ? tanpaFotoTerkirim(value, loadQueue()) : value;
+  simpanAman(def.key, JSON.stringify(isi));
   window.dispatchEvent(new Event(def.event));
 }
 
@@ -387,9 +471,13 @@ function applyFull(rows: RemoteRow[], firstPull: boolean) {
     for (const row of remoteRows) {
       if (!row.deleted) items.set(row.id, row.data);
     }
+    const lokal = toRecords(def, localValue);
     for (const p of pending) {
       if (p.deleted) items.delete(p.id);
-      else items.set(p.id, p.data);
+      else {
+        const isi = lokal.get(p.id) ?? p.data;
+        if (isi !== undefined) items.set(p.id, isi);
+      }
     }
 
     // Sinkron pertama di perangkat yang sudah punya data sendiri:
@@ -398,6 +486,7 @@ function applyFull(rows: RemoteRow[], firstPull: boolean) {
       const remoteIds = new Set(remoteRows.map(r => r.id));
       const extra: any[] = [];
       toRecords(def, localValue).forEach((item, id) => {
+        if (AUTH_AKTIF && def.collection === 'pesanan' && ID_PESANAN_CONTOH.test(id)) return;
         if (!remoteIds.has(id) && !items.has(id)) {
           items.set(id, item);
           extra.push(item);
@@ -478,13 +567,13 @@ function maxUpdatedAt(rows: RemoteRow[], fallback: string): string {
   return rows.reduce((max, r) => (r.updated_at > max ? r.updated_at : max), fallback);
 }
 
-async function pullFull(): Promise<void> {
-  const firstPull = !localStorage.getItem(LAST_PULL_KEY);
+async function pullFull(gabungLokal = false): Promise<void> {
+  const firstPull = gabungLokal || !localStorage.getItem(LAST_PULL_KEY);
   pullFullTerakhirMs = Date.now();
   const rows = await fetchAll();
   rows.forEach(r => sudahDiterima.set(kunciTerima(r), r.updated_at));
   applyFull(rows, firstPull);
-  localStorage.setItem(LAST_PULL_KEY, maxUpdatedAt(rows, '1970-01-01T00:00:00Z'));
+  simpanAman(LAST_PULL_KEY, maxUpdatedAt(rows, '1970-01-01T00:00:00Z'));
   emitStatus();
   scheduleFlush(0);
 }
@@ -567,8 +656,17 @@ async function doInit() {
   try {
     pulling = true;
     await withTimeout((async () => {
+      rampingkanAntrean();
       await flush();           // kirim dulu perubahan yang tertunda saat offline
-      await pullIncremental(); // pullFull otomatis jika perangkat ini belum pernah sinkron
+      // Sekali per perangkat: tarik semua data dan kirim record yang hanya ada di HP ini (gagal terkirim saat penyimpanan penuh)
+      if (!localStorage.getItem(REPAIR_KEY) && perangkatTerverifikasi()) {
+        if (localStorage.getItem(LAST_PULL_KEY)) await pullFull(true);
+        else await pullIncremental();
+        lepasFotoTerkirim();
+        simpanAman(REPAIR_KEY, '1');
+      } else {
+        await pullIncremental(); // pullFull otomatis jika perangkat ini belum pernah sinkron
+      }
     })(), INIT_TIMEOUT_MS);
     setOnline(true);
   } catch (err) {

@@ -19,7 +19,7 @@ export const GRUP_BACKUP: GrupBackup[] = [
   { id: 'shift', nama: 'Shift kasir', ket: 'Buka dan tutup shift, selisih kas', kunci: ['depo_shift'] },
   { id: 'setoran', nama: 'Setoran kurir dan setoran ke owner', ket: 'Uang yang diserahkan kurir dan kasir', kunci: ['depo_setoran_kurir', 'depo_setoran_owner'] },
   { id: 'keuangan', nama: 'Keuangan owner', ket: 'Rekening, mutasi kas besar, uang pegangan kasir', kunci: ['depo_rekening', 'depo_mutasi_keuangan', 'depo_uang_pegangan'] },
-  { id: 'foto', nama: 'Foto meteran', ket: 'Foto meteran buka/tutup shift (berkas bisa besar)', kunci: ['depo_foto_meter'], berat: true },
+  { id: 'foto', nama: 'Foto meteran', ket: 'Foto meteran yang masih tersimpan di HP ini (foto yang sudah di server tidak ikut)', kunci: ['depo_foto_meter'], berat: true },
 ];
 
 function bacaKunci(key: string): unknown | undefined {

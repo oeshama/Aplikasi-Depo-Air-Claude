@@ -9,6 +9,7 @@ import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import KartuTarget from '@/components/KartuTarget';
 import { rentangTerakhirSelesai } from '@/lib/laporan';
 import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, PeriodeTarget, JenisTarget } from '@/lib/target';
+import { ambilFotoMeter } from '@/lib/sync';
 import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import { 
@@ -783,6 +784,16 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   // karena angka "terakhir ganti" juga angka kumulatif.
   const literSejakAwal = (pesananList || []).filter(penjualanTerealisasi).reduce((a, p) => a + literPesanan(p, produkList), 0);
 
+  // Gambar foto meter tidak disimpan lama di HP; diambil dari server saat dilihat
+  const lihatFoto = async (id: string, isi: { judul: string; gambar: string; info: string }) => {
+    let gambar = isi.gambar;
+    if (!gambar) {
+      try { gambar = await ambilFotoMeter(id); } catch { gambar = ''; }
+      if (!gambar) { alert('Foto belum bisa diambil. Periksa sambungan internet lalu coba lagi.'); return; }
+    }
+    setFotoLihat({ ...isi, gambar });
+  };
+
   // Reset/Reset Counter Komponen Terakhir Ganti
   const handleResetKomponenServis = (kompId: string) => {
     const updatedList = (pengaturan.komponen_servis_list || []).map(k => 
@@ -1043,7 +1054,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                                 key={jenis}
                                 type="button"
                                 className="btn btn-secondary btn-sm"
-                                onClick={() => setFotoLihat({ judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
+                                onClick={() => lihatFoto(foto.id, { judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
                                 style={{ marginInline: '2px', fontSize: '0.72rem' }}
                               >
                                 Foto {jenis}
@@ -1096,7 +1107,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               key={jenis}
                               type="button"
                               className="btn btn-secondary btn-sm"
-                              onClick={() => setFotoLihat({ judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
+                              onClick={() => lihatFoto(foto.id, { judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
                             >
                               Foto {jenis}
                             </button>

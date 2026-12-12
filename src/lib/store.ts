@@ -9,14 +9,14 @@ import {
   DEMO_USERS, INITIAL_PRODUK, INITIAL_ZONA, INITIAL_KONTAK, 
   INITIAL_PESANAN, INITIAL_PENGATURAN 
 } from './mockData';
-import { recordLocalChange } from './sync';
+import { recordLocalChange, simpanAman } from './sync';
 
 // Helper to interact with LocalStorage for offline-first speed
 export class AppStore {
   // Simpan ke cache lokal lalu antrekan perubahan untuk dikirim ke Supabase
   private static persist(key: string, value: unknown) {
     const oldRaw = localStorage.getItem(key);
-    localStorage.setItem(key, JSON.stringify(value));
+    simpanAman(key, JSON.stringify(value));
     recordLocalChange(key, oldRaw, value);
   }
 

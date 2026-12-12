@@ -633,6 +633,7 @@ export const TOPIK: Topik[] = [
     ringkas: 'Bukti angka meteran, supaya selisih air mudah dilacak.',
     buka: { href: '/admin/pengaturan', label: 'Buka Pengaturan Toko' },
     langkah: [
+      'Gambar foto yang sudah terkirim ke server tidak disimpan di HP (supaya penyimpanan tidak penuh), jadi untuk melihatnya perlu internet.',
       'Di "Pengaturan Toko" > Operasional depo, cari "Foto Meteran Air Depo".',
       'Pilih "Wajib foto", "Boleh dilewati", atau "Tidak usah foto".',
       'Simpan pengaturan. Kasir akan mengikuti pilihan itu saat mengisi meteran.',
