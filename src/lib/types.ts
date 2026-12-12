@@ -420,6 +420,8 @@ export interface PengaturanDepo {
   // Settings Notifikasi Alarm & Keterlambatan Pengiriman
   notifikasi_alarm_aktif?: boolean;
   batas_keterlambatan_menit?: number;
+  // Depo dengan satu kurir: semua pesanan antar langsung ditugaskan ke pengantar ini. Kosong = cara biasa.
+  pengantar_tunggal_id?: string;
   // Batas total pengeluaran lain-lain per shift kasir (Rp). Kosong/0 = tanpa batas. Lewat batas = perlu persetujuan owner.
   batas_lain_per_shift?: number;
   // Koreksi manual: pesanan terkirim yang dibatalkan tidak mengubah kas otomatis; owner mencatat koreksi kasnya sendiri. Mati = otomatis.

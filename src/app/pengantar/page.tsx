@@ -36,6 +36,7 @@ export default function PengantarPage() {
     window.addEventListener('depo_pengaturan_updated', loadData);
     window.addEventListener('depo_setoran_kurir_updated', loadData);
     window.addEventListener('depo_kontak_updated', loadData);
+    window.addEventListener('depo_tugas_kurir_updated', loadData);
 
     // Refresh timer every 10 seconds to update duration
     const interval = setInterval(() => setNowTick(Date.now()), 10000);
@@ -44,6 +45,7 @@ export default function PengantarPage() {
       window.removeEventListener('depo_pengaturan_updated', loadData);
       window.removeEventListener('depo_setoran_kurir_updated', loadData);
       window.removeEventListener('depo_kontak_updated', loadData);
+      window.removeEventListener('depo_tugas_kurir_updated', loadData);
       clearInterval(interval);
     };
   }, []);
@@ -177,12 +179,34 @@ export default function PengantarPage() {
               <Truck size={22} color="#ec4899" /> Antaran Lapangan Pengantar
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '2px' }}>
-              Petugas: Pengantar Doni (Komisi Ongkir per Galon)
+              Petugas: {pengguna?.nama || '-'}
             </p>
           </div>
           <span className="badge badge-warning">{deliveryJobs.length} Antaran</span>
         </div>
       </div>
+
+      {pengguna?.role === 'pengantar' && (() => {
+        const bertugas = AppStore.kurirBertugas().includes(pengguna.id);
+        return (
+          <div className="glass-card animate-fade-in" style={{ padding: '14px 18px', borderLeft: `4px solid ${bertugas ? 'var(--c-green)' : 'var(--c-amber)'}` }}>
+            <div style={{ fontWeight: 800, color: 'var(--text-main)' }}>{bertugas ? 'Anda sedang bertugas' : 'Anda belum bertugas'}</div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 10px' }}>
+              {bertugas
+                ? 'Kalau hanya Anda yang bertugas, pesanan antar baru otomatis menjadi tugas Anda. Tekan selesai saat pulang.'
+                : 'Tekan tombol ini saat mulai bekerja supaya pesanan antar bisa otomatis ditugaskan ke Anda.'}
+            </div>
+            <button
+              type="button"
+              className={`btn ${bertugas ? 'btn-secondary' : 'btn-primary'}`}
+              style={{ width: '100%', minHeight: '48px', justifyContent: 'center' }}
+              onClick={() => AppStore.setBertugas(pengguna.id, !bertugas)}
+            >
+              {bertugas ? 'Selesai bertugas' : 'Saya bertugas'}
+            </button>
+          </div>
+        );
+      })()}
 
       <PesananOnlinePanel mode="pengantar" />
 

@@ -841,7 +841,7 @@ export default function KasirPage() {
   // Pengantar untuk pesanan antar: pilihan kasir, atau otomatis pengantar terakhir pelanggan ini (kosong = belum ditugaskan)
   const hitungPengantar = (): string => {
     if (pilihPengantar && pilihPengantar.kontakId === selectedKontak?.id) return pilihPengantar.id;
-    return AppStore.pengantarTerakhir(selectedKontak?.id);
+    return AppStore.pengantarOtomatis(selectedKontak?.id).id;
   };
 
   const sedangProsesRef = useRef<boolean>(false);   // cegah dobel ketuk pada tombol proses
@@ -1489,7 +1489,7 @@ export default function KasirPage() {
                         </select>
                         <div style={{ marginTop: '10px' }}>
                           <label className="form-label" htmlFor="pilih-pengantar">
-                            Pengantar{selectedKontak && !pilihPengantar && AppStore.pengantarTerakhir(selectedKontak.id) ? ' (otomatis: pengantar terakhir pelanggan ini)' : ''}
+                            Pengantar{selectedKontak && !pilihPengantar && AppStore.pengantarOtomatis(selectedKontak.id).id ? ` (otomatis: ${AppStore.pengantarOtomatis(selectedKontak.id).alasan})` : ''}
                           </label>
                           <select
                             id="pilih-pengantar"

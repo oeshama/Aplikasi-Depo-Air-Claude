@@ -302,6 +302,17 @@ export const TOPIK: Topik[] = [
 
   // ===================== PENGANTAR =====================
   {
+    id: 'kurir-bertugas', kelompok: 'Pengantar', judul: 'Siapa yang mendapat tugas antar', peran: ['owner', 'kasir', 'pengantar'],
+    ringkas: 'Tombol "Saya bertugas" dan pilihan satu kurir.',
+    langkah: [
+      'Kurir: saat mulai bekerja, buka Antaran Lapangan lalu tekan "Saya bertugas". Saat pulang tekan "Selesai bertugas". Kalau lupa, status berakhir sendiri setelah 12 jam.',
+      'Kalau hanya satu kurir yang bertugas, pesanan antar baru otomatis ditugaskan ke dia.',
+      'Kalau dua atau lebih bertugas, dipakai pengantar terakhir pelanggan itu (bila sedang bertugas), atau "Belum ditugaskan" sehingga semua kurir melihatnya.',
+      'Owner yang hanya punya satu kurir: buka Pengaturan Toko, bagian Karyawan, lalu pilih namanya di "Satu kurir untuk semua pesanan antar". Tombol bertugas tidak diperlukan lagi.',
+      'Kasir tetap bisa memilih atau mengganti pengantar secara manual.',
+    ],
+  },
+  {
     id: 'antaran-lapangan', kelompok: 'Pengantar', judul: 'Mengantar pesanan', peran: ['owner', 'pengantar'],
     ringkas: 'Melihat tugas, menuju alamat, dan menandai terkirim.',
     buka: { href: '/pengantar', label: 'Buka Antaran Lapangan' },

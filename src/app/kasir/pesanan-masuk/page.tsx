@@ -55,7 +55,7 @@ export default function PesananMasukPage() {
     const k = AppStore.cariKontakByHp(pm.no_hp);
     setPilih(pm);
     setZonaId(k?.zona_id && zonaList.some(z => z.id === k.zona_id) ? k.zona_id : '');
-    setPengantarId(AppStore.pengantarTerakhir(k?.id));
+    setPengantarId(AppStore.pengantarOtomatis(k?.id).id);
     setMenit(AppStore.saranEstimasiMenit());
   };
 
@@ -273,7 +273,7 @@ export default function PesananMasukPage() {
               </select>
             </div>
             <div className="form-group" style={{ marginBottom: '10px' }}>
-              <label className="form-label" htmlFor="kf-pengantar">Pengantar{kontakPilih && pengantarId && pengantarId === AppStore.pengantarTerakhir(kontakPilih.id) ? ' (otomatis: pengantar terakhir pelanggan ini)' : ''}</label>
+              <label className="form-label" htmlFor="kf-pengantar">Pengantar{pengantarId && pengantarId === AppStore.pengantarOtomatis(kontakPilih?.id).id ? ` (otomatis: ${AppStore.pengantarOtomatis(kontakPilih?.id).alasan})` : ''}</label>
               <select id="kf-pengantar" className="form-input" value={pengantarId} onChange={(e) => setPengantarId(e.target.value)}>
                 <option value="">Belum ditugaskan (semua pengantar melihatnya)</option>
                 {AppStore.pengantarAktif().map(u => <option key={u.id} value={u.id}>{u.nama}</option>)}

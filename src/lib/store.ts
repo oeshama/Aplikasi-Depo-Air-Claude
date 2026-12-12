@@ -1338,6 +1338,40 @@ export class AppStore {
     return u ? u.nama : 'Pengantar sudah tidak aktif';
   }
 
+  // ===== Kurir bertugas =====
+  // Kurir menekan "Saya bertugas" di HP-nya. Status berlaku 12 jam, jadi kalau lupa menekan selesai tidak terbawa ke besok.
+  private static bacaTugasKurir(): { id: string; bertugas: boolean; sejak: string }[] {
+    if (typeof window === 'undefined') return [];
+    try { return JSON.parse(localStorage.getItem('depo_tugas_kurir') || '[]'); } catch { return []; }
+  }
+
+  static kurirBertugas(): string[] {
+    const aktif = new Set(this.pengantarAktif().map(u => u.id));
+    return this.bacaTugasKurir()
+      .filter(t => t.bertugas && aktif.has(t.id) && Date.now() - new Date(t.sejak).getTime() < this.SESSION_MS)
+      .map(t => t.id);
+  }
+
+  static setBertugas(kurirId: string, bertugas: boolean) {
+    const lain = this.bacaTugasKurir().filter(t => t.id !== kurirId);
+    this.persist('depo_tugas_kurir', [...lain, { id: kurirId, bertugas, sejak: new Date().toISOString() }]);
+    window.dispatchEvent(new Event('depo_tugas_kurir_updated'));
+  }
+
+  // Pengantar yang otomatis dipilih untuk pesanan antar baru, beserta alasannya.
+  // Urutan: kurir tunggal dari Pengaturan, satu-satunya kurir yang bertugas, lalu pengantar terakhir pelanggan itu.
+  static pengantarOtomatis(kontakId?: string): { id: string; alasan: string } {
+    const aktif = new Set(this.pengantarAktif().map(u => u.id));
+    const tunggal = this.getPengaturan().pengantar_tunggal_id;
+    if (tunggal && aktif.has(tunggal)) return { id: tunggal, alasan: 'satu kurir, diatur owner' };
+    const bertugas = this.kurirBertugas();
+    if (bertugas.length === 1) return { id: bertugas[0], alasan: 'satu-satunya kurir yang bertugas' };
+    const terakhir = this.pengantarTerakhir(kontakId);
+    // Dua kurir atau lebih bertugas: pengantar terakhir hanya dipakai kalau dia sedang bertugas
+    if (terakhir && (bertugas.length === 0 || bertugas.includes(terakhir))) return { id: terakhir, alasan: 'pengantar terakhir pelanggan ini' };
+    return { id: '', alasan: '' };
+  }
+
   // Pengantar yang terakhir mengantar ke pelanggan ini (untuk mengisi pilihan otomatis); kosong bila belum ada
   static pengantarTerakhir(kontakId?: string): string {
     if (!kontakId || kontakId === 'kt-1') return '';

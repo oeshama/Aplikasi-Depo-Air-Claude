@@ -597,6 +597,27 @@ export default function AdminPengaturanPage() {
 
       {tampil('karyawan') && (
         <>
+      <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-sky)', marginBottom: '16px' }}>
+        <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 6px' }}>Penugasan pesanan antar</h3>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+          Kalau kurir Anda hanya satu orang, pilih namanya: semua pesanan antar langsung ditugaskan ke dia, tanpa tombol apa pun. Kalau tidak dipilih, pesanan ditugaskan ke satu-satunya kurir yang menekan "Saya bertugas".
+        </p>
+        <label className="form-label" htmlFor="set-kurir-tunggal">Satu kurir untuk semua pesanan antar</label>
+        <select
+          id="set-kurir-tunggal"
+          className="form-select"
+          value={AppStore.pengantarAktif().some(u => u.id === pengaturan.pengantar_tunggal_id) ? pengaturan.pengantar_tunggal_id : ''}
+          onChange={(e) => {
+            const baru = { ...AppStore.getPengaturan(), pengantar_tunggal_id: e.target.value };
+            AppStore.savePengaturan(baru);
+            setPengaturan(prev => ({ ...prev, pengantar_tunggal_id: e.target.value }));
+          }}
+        >
+          <option value="">Tidak (ikut tombol "Saya bertugas")</option>
+          {AppStore.pengantarAktif().map(u => <option key={u.id} value={u.id}>{u.nama}</option>)}
+        </select>
+      </div>
+
       {/* SECTION 1: Manajemen Karyawan & Komponen Gaji (NEW USER REQUEST) */}
       <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-green-strong)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
