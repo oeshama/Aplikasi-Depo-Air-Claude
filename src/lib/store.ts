@@ -1801,7 +1801,16 @@ export class AppStore {
 
     try {
       const parsed: UserApp = JSON.parse(stored);
-      if (AUTH_AKTIF) return parsed; // peran dan identitas berasal dari akun login
+      // Peran berasal dari akun login. Akun kurir yang belum tersambung ke data karyawannya disambungkan di sini,
+      // supaya tombol bertugas, daftar tugas, dan uang yang dibawa cocok dengan kurir yang dipilih kasir.
+      if (AUTH_AKTIF) {
+        if (parsed.role !== 'pengantar') return parsed;
+        const kurir = users.filter(u => u.role === 'pengantar');
+        if (kurir.some(u => u.id === parsed.id)) return parsed;
+        const rapi = (n: string) => (n || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+        const cocok = kurir.find(u => rapi(u.nama) === rapi(parsed.nama)) || (kurir.length === 1 ? kurir[0] : undefined);
+        return cocok ? { ...parsed, id: cocok.id, nama: cocok.nama } : parsed;
+      }
       const found = users.find(u => u.id === parsed.id || u.username === parsed.username || u.nama.toLowerCase() === parsed.nama.toLowerCase());
       if (found) {
         return found;

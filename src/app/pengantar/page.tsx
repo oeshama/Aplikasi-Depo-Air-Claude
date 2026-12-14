@@ -200,7 +200,15 @@ export default function PengantarPage() {
               type="button"
               className={`btn ${bertugas ? 'btn-secondary' : 'btn-primary'}`}
               style={{ width: '100%', minHeight: '48px', justifyContent: 'center' }}
-              onClick={() => AppStore.setBertugas(pengguna.id, !bertugas)}
+              onClick={() => {
+                try {
+                  AppStore.setBertugas(pengguna.id, !bertugas);
+                  loadData();
+                  if (!AppStore.pengantarAktif().some(u => u.id === pengguna.id)) alert('Akun ini belum tersambung ke data karyawan kurir. Minta owner memeriksa Pengaturan Toko, bagian Karyawan (jabatan harus Pengantar atau Kurir).');
+                } catch (e: any) {
+                  alert(e?.message || 'Gagal menyimpan status bertugas.');
+                }
+              }}
             >
               {bertugas ? 'Selesai bertugas' : 'Saya bertugas'}
             </button>
