@@ -1,4 +1,17 @@
 import { Kontak, Pesanan, Produk } from './types';
+import { normalisasiHp } from './telepon';
+
+// Pelanggan yang terdaftar lebih dari sekali dengan nomor HP yang sama (nama sama saja tidak dianggap ganda)
+export function kelompokHpGanda(kontak: Kontak[]): { hp: string; anggota: Kontak[] }[] {
+  const peta = new Map<string, Kontak[]>();
+  kontak.forEach(k => {
+    const hp = k.id === 'kt-1' ? null : normalisasiHp(k.no_hp || '');
+    if (!hp) return;
+    const daftar = peta.get(hp);
+    if (daftar) daftar.push(k); else peta.set(hp, [k]);
+  });
+  return Array.from(peta.entries()).filter(([, a]) => a.length > 1).map(([hp, anggota]) => ({ hp, anggota }));
+}
 
 // Seberapa sering pelanggan membeli, dihitung campuran jumlah pesanan dan jumlah galon dalam beberapa hari terakhir.
 export type KategoriBeli = 'sering' | 'sedang' | 'jarang' | 'lama' | 'belum';
@@ -44,6 +57,12 @@ export function hitungFrekuensiSemua(kontak: Kontak[], pesanan: Pesanan[], produ
   const batas = sekarang - AMBANG_BELI.jendelaHari * 24 * 60 * 60 * 1000;
   const hasil = new Map<string, Frekuensi>();
   kontak.forEach(k => hasil.set(k.id, { kategori: 'belum', pesananJendela: 0, galonJendela: 0, totalPesanan: 0 }));
+
+  // Kontak dengan nomor HP sama dihitung sebagai satu pelanggan: semuanya memakai hitungan yang sama
+  kelompokHpGanda(kontak).forEach(({ anggota }) => {
+    const bersama = hasil.get(anggota[0].id)!;
+    anggota.forEach(k => hasil.set(k.id, bersama));
+  });
 
   pesanan.forEach(p => {
     if (!p || !p.kontak_id || p.status_pesanan === 'batal') return;

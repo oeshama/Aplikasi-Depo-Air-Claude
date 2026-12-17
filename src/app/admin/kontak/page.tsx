@@ -6,6 +6,7 @@ import ZonaSelect from '@/components/ZonaSelect';
 import EksporPelangganSheet from '@/components/EksporPelangganSheet';
 import LokasiField from '@/components/LokasiField';
 import { koordinatValid, urlGoogleMaps } from '@/lib/geo';
+import { kelompokHpGanda } from '@/lib/sebaran';
 import { AppStore } from '@/lib/store';
 import { Download, Users, UserPlus, Phone, MapPin, Search, Edit3, Trash2, Shield, X, Check, ChevronDown, ChevronUp } from 'lucide-react';
 
@@ -326,6 +327,35 @@ export default function AdminKontakPage() {
           </div>
         </div>
       )}
+
+      {/* Pelanggan yang terdaftar dua kali dengan nomor HP sama */}
+      {(() => {
+        const ganda = kelompokHpGanda(kontakList);
+        if (ganda.length === 0) return null;
+        return (
+          <details className="glass-card animate-fade-in" style={{ padding: '16px 20px', borderLeft: '4px solid var(--c-amber)' }}>
+            <summary style={{ cursor: 'pointer', fontWeight: 800, color: 'var(--text-main)', minHeight: '32px' }}>
+              Nomor HP ganda: {ganda.length} nomor dipakai lebih dari satu pelanggan
+            </summary>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '8px 0 12px' }}>
+              Peta menghitung pembelian mereka sebagai satu pelanggan. Kalau memang orang yang sama, simpan satu saja. Periksa hutang, galon pinjaman, dan lokasinya sebelum menghapus.
+            </p>
+            <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'grid', gap: '10px' }}>
+              {ganda.map(g => (
+                <li key={g.hp} style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '10px 12px' }}>
+                  <strong>{g.anggota[0].no_hp}</strong>
+                  {g.anggota.map(k => (
+                    <div key={k.id} style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                      <span style={{ color: 'var(--text-main)', fontWeight: 700 }}>{k.nama}</span>
+                      {` - ${pesananList.filter(p => p.kontak_id === k.id && p.status_pesanan !== 'batal').length} pesanan, ${koordinatValid(k.lat, k.lng) ? 'ada lokasi' : 'tanpa lokasi'}${k.alamat ? `, ${k.alamat}` : ''}`}
+                    </div>
+                  ))}
+                </li>
+              ))}
+            </ul>
+          </details>
+        );
+      })()}
 
       {/* Tabel Baris List Pelanggan & Reseller */}
       <div className="glass-card animate-fade-in" style={{ padding: '20px' }}>

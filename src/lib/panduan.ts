@@ -411,6 +411,7 @@ export const TOPIK: Topik[] = [
     ringkas: 'Melihat sebaran pelanggan dan seberapa sering mereka membeli.',
     buka: { href: '/peta', label: 'Buka Peta Pelanggan' },
     langkah: [
+      'Pelanggan yang terdaftar dua kali dengan nomor HP sama dihitung sebagai satu pembeli. Daftarnya ada di menu Pelanggan & Reseller, di kotak "Nomor HP ganda".',
       'Buka "Peta Pelanggan".',
       'Titik di peta menunjukkan lokasi pelanggan. Warnanya menunjukkan seberapa sering mereka membeli: Sering, Sedang, Jarang, Lama tidak membeli, atau Belum pernah.',
       'Ketuk titik untuk melihat nama dan ringkasan pembelian.',
