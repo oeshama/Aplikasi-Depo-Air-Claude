@@ -123,6 +123,36 @@ let flushing = false;
 let pulling = false;
 let flushTimer: ReturnType<typeof setTimeout> | null = null;
 
+// ---------- perbaikan data rusak di HP ----------
+
+// Data yang tersimpan sebagai "undefined"/"null" (atau berisi baris kosong) membuat halaman gagal dibuka.
+// Yang rusak dibuang lalu semua data diambil ulang dari server. Tidak ada isi yang hilang: yang dibuang memang kosong.
+function pulihkanDataRusak() {
+  if (typeof window === 'undefined') return;
+  try {
+    let rusak = false;
+    for (const def of SYNC_COLLECTIONS) {
+      const isi = localStorage.getItem(def.key);
+      if (isi === null) continue;
+      let nilai: any;
+      try { nilai = JSON.parse(isi); } catch { nilai = undefined; }
+      if (nilai == null) {
+        localStorage.removeItem(def.key);
+        rusak = true;
+      } else if (Array.isArray(nilai) && nilai.some(item => item == null)) {
+        localStorage.setItem(def.key, JSON.stringify(nilai.filter(item => item != null)));
+        rusak = true;
+      }
+    }
+    if (rusak) localStorage.removeItem(LAST_PULL_KEY);
+  } catch (err) {
+    console.warn('[sync] Gagal memeriksa data lokal:', err);
+  }
+}
+
+// Dijalankan saat berkas ini dimuat, sebelum halaman mana pun membaca data
+pulihkanDataRusak();
+
 // ---------- helper ----------
 
 function deviceId(): string {
@@ -374,6 +404,7 @@ async function flush(): Promise<void> {
 // ---------- terima perubahan dari perangkat lain ----------
 
 function writeLocal(def: CollectionDef, value: any) {
+  if (value === undefined) return; // jangan pernah menyimpan "undefined": halaman tidak bisa membacanya
   const isi = def.key === FOTO_KEY && Array.isArray(value) ? tanpaFotoTerkirim(value, loadQueue()) : value;
   simpanAman(def.key, JSON.stringify(isi));
   window.dispatchEvent(new Event(def.event));
@@ -388,6 +419,7 @@ function applyIncremental(rows: RemoteRow[]) {
   const sorted = [...rows].sort((a, b) => (a.seq ?? 0) - (b.seq ?? 0));
   for (const row of sorted) {
     if (row.device_id === myDevice) continue;             // perubahan sendiri sudah ada di lokal
+    if (!row.deleted && row.data == null) continue;       // kiriman tanpa isi: jangan menimpa data lokal
     if (queue[queueKey(row.collection, row.id)]) continue; // perubahan lokal yang belum terkirim menang
     const def = byCollection.get(row.collection);
     if (!def) continue;
@@ -617,6 +649,8 @@ function startBackgroundSync() {
     .on('postgres_changes', { event: '*', schema: 'public', table: TABLE }, payload => {
       const row = payload.new as RemoteRow;
       if (row && row.collection && row.id) {
+        // Server bisa mengirim kabar perubahan tanpa isinya (data besar): isinya diambil lewat pengecekan biasa
+        if (!row.deleted && row.data == null) { syncNow(); return; }
         if (row.updated_at) sudahDiterima.set(kunciTerima(row), row.updated_at);
         applyIncremental([row]);
       }
