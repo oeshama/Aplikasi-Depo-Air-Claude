@@ -2,6 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
+import LogoTetes from '@/components/LogoTetes';
+import { TAB_DASHBOARD, bukaTabDashboard, useTabDashboard } from '@/lib/tabDashboard';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppStore } from '@/lib/store';
 import { namaCetak } from '@/lib/cetak';
@@ -12,7 +14,7 @@ import GantiPasswordModal from '@/components/GantiPasswordModal';
 import NotifikasiPushTombol from '@/components/NotifikasiPushTombol';
 import NotifikasiPanel from '@/components/NotifikasiPanel';
 import { 
-  Droplets, ShoppingCart, Users, Package, MapPin, 
+  ShoppingCart, Users, Package, MapPin, 
   LayoutDashboard, Truck, LogOut, Receipt, ChevronDown, ChevronUp, LucideIcon, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { getTheme, setTheme, Theme } from '@/lib/theme';
@@ -20,12 +22,14 @@ import { getTheme, setTheme, Theme } from '@/lib/theme';
 import TutupShiftModal from '@/components/TutupShiftModal';
 import { getSyncStatus, SyncStatus } from '@/lib/sync';
 
+const DASHBOARD = '/owner/dashboard';
+
 export default function Navbar() {
   const pathname = usePathname();
   const router = useRouter();
+  const tabDashboard = useTabDashboard();
   const [currentUser, setCurrentUser] = useState<UserApp | null>(null);
   const [depoName, setDepoName] = useState('');
-  const [depoLogo, setDepoLogo] = useState<string>('');
   const [showTutupShiftModal, setShowTutupShiftModal] = useState<boolean>(false);
   const [pendingNextAction, setPendingNextAction] = useState<(() => void) | null>(null);
   // Shift yang sedang ditutup ditahan di sini: setelah ditutup tidak lagi "aktif", tapi struknya harus tetap tampil
@@ -34,7 +38,6 @@ export default function Navbar() {
   const loadSettings = () => {
     const p = AppStore.getPengaturan();
     setDepoName(namaCetak(p));
-    setDepoLogo(p.logo_url || '');
   };
 
   const [kasDiTanganNav, setKasDiTanganNav] = useState<number>(0);
@@ -262,9 +265,7 @@ export default function Navbar() {
       <div className="nav-top">
         <Link href="/" className="nav-brand">
           <span className="nav-logo">
-            {depoLogo
-              ? <img src={depoLogo} alt="" />
-              : <Droplets size={22} color="#ffffff" aria-hidden="true" />}
+            <LogoTetes />
           </span>
           <span style={{ minWidth: 0 }}>
             <span className="nav-brand-name">{depoName}</span>
@@ -336,10 +337,28 @@ export default function Navbar() {
             <div key={i} className="nav-kelompok" role="group" aria-label={kelompok.judul}>
               {kelompok.judul && <div className="nav-judul" aria-hidden="true">{kelompok.judul}</div>}
               {kelompok.isi.map(({ href, nama, Ikon, jumlah, ketJumlah }) => (
-                <Link key={href} href={href} className="nav-item" aria-current={pathname === href ? 'page' : undefined}>
-                  <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
-                  {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
-                </Link>
+                <React.Fragment key={href}>
+                  <Link href={href} className={`nav-item ${href === DASHBOARD ? 'nav-induk' : ''}`} aria-current={pathname === href ? 'page' : undefined}
+                    onClick={href === DASHBOARD ? () => bukaTabDashboard('overview') : undefined}>
+                    <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
+                    {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
+                  </Link>
+                  {/* Anak menu dashboard, hanya di layar lebar dan saat dashboard terbuka. Di HP tetap memakai tab di halamannya. */}
+                  {href === DASHBOARD && pathname === href && (
+                    <div className="nav-anak" role="group" aria-label="Bagian dashboard">
+                      {TAB_DASHBOARD.map(t => {
+                        const n = tabDashboard.jumlah[t.id] || 0;
+                        return (
+                          <button key={t.id} type="button" className="nav-item" aria-current={tabDashboard.tab === t.id ? 'true' : undefined}
+                            onClick={() => { bukaTabDashboard(t.id); window.scrollTo(0, 0); }}>
+                            <span className="nav-item-nama">{t.nama}</span>
+                            {n > 0 && <span className="nav-angka" aria-label={`${n} ${t.ketJumlah}`}>{n}</span>}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
+                </React.Fragment>
               ))}
             </div>
           ))}

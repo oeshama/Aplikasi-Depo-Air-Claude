@@ -935,7 +935,7 @@ export default function AdminPengaturanPage() {
                   </button>
                 )}
               </div>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PNG, JPG, WEBP (Max 3MB)</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PNG, JPG, WEBP (maks. 3 MB). Tampil di struk, laporan PDF, dan halaman masuk.</span>
             </div>
 
             {/* Nama & Tagline Form */}

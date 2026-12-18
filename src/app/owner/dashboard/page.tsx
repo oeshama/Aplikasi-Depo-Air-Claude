@@ -2,6 +2,7 @@
 
 import { konfirmasi, mintaTeks } from '@/lib/dialog';
 import { labelStatus } from '@/lib/label';
+import { TAB_DASHBOARD, aturJumlahTab, bukaTabDashboard, useTabDashboard } from '@/lib/tabDashboard';
 import React, { useState, useEffect } from 'react';
 import GantiPengantarSheet from '@/components/GantiPengantarSheet';
 import KoreksiBatalSheet from '@/components/KoreksiBatalSheet';
@@ -48,8 +49,8 @@ export default function OwnerDashboardPage() {
   const [activeExpenseReceipt, setActiveExpenseReceipt] = useState<Pengeluaran | null>(null);
   
   // Filter State, Karyawan Detail Modal & Timer Alarm State
-  type TabType = 'overview' | 'keuangan' | 'karyawan_piutang' | 'pemeliharaan' | 'riwayat';
-  const [activeTab, setActiveTab] = useState<TabType>('overview');
+  const { tab: activeTab, jumlah: jumlahTab } = useTabDashboard();
+  useEffect(() => () => bukaTabDashboard('overview'), []); // kembali ke dashboard selalu mulai dari Ringkasan
 
   const [periode, setPeriode] = useState<PeriodeFilter>('harian');
   const [laporanDitutup, setLaporanDitutup] = useState<string[]>([]);
@@ -645,6 +646,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
   const totalPiutangPelanggan = (pesananList || []).length === 0 ? 0 : (kontakList || []).reduce((acc, k) => acc + (k?.hutang_saat_ini || 0), 0);
   const pelangganBerhutang = (pesananList || []).length === 0 ? [] : (kontakList || []).filter(k => k && (k.hutang_saat_ini || 0) > 0);
+  useEffect(() => { aturJumlahTab(delayedPending.length, pelangganBerhutang.length); }, [delayedPending.length, pelangganBerhutang.length]);
 
   // Total Galon & Volume Air Terjual
   const totalGalonTerjual = filteredPesanan.filter(adalahPenjualan).reduce((acc, p) => {
@@ -1322,20 +1324,17 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         </div>
       )}
 
-      {/* Tab bagian dashboard */}
-      <div role="tablist" aria-label="Bagian dashboard" className="glass-card tab-bar">
-        {([
-          ['overview', 'Ringkasan', LayoutDashboard, delayedPending.length, 'antaran terlambat'],
-          ['keuangan', 'Keuangan', DollarSign, 0, ''],
-          ['karyawan_piutang', 'Staf dan piutang', Users, pelangganBerhutang.length, 'pelanggan berhutang'],
-          ['pemeliharaan', 'Mesin dan servis', Wrench, 0, ''],
-          ['riwayat', 'Riwayat', FileText, 0, ''],
-        ] as const).map(([id, nama, Ikon, jumlah, ket]) => (
-          <button key={id} type="button" role="tab" aria-selected={activeTab === id} className="tab-tombol" onClick={() => setActiveTab(id)}>
-            <Ikon size={18} aria-hidden="true" /> {nama}
-            {jumlah > 0 && <span className="tab-angka" aria-label={`${jumlah} ${ket}`}>{jumlah}</span>}
-          </button>
-        ))}
+      {/* Tab bagian dashboard: di layar lebar pindah ke menu samping (lihat Navbar dan .tab-dashboard) */}
+      <div role="tablist" aria-label="Bagian dashboard" className="glass-card tab-bar tab-dashboard">
+        {TAB_DASHBOARD.map(({ id, nama, Ikon, ketJumlah }) => {
+          const jumlah = jumlahTab[id] || 0;
+          return (
+            <button key={id} type="button" role="tab" aria-selected={activeTab === id} className="tab-tombol" onClick={() => bukaTabDashboard(id)}>
+              <Ikon size={18} aria-hidden="true" /> {nama}
+              {jumlah > 0 && <span className="tab-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
+            </button>
+          );
+        })}
       </div>
 
       {/* TAB CONTENT 1: RINGKASAN & METERAN (OVERVIEW) */}
@@ -1354,7 +1353,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             <button
               type="button"
               className="glass-card"
-              onClick={() => setActiveTab('pemeliharaan')}
+              onClick={() => bukaTabDashboard('pemeliharaan')}
               aria-label={`Sisa air baku ${currentStokAirBakuCalc.toLocaleString('id-ID')} liter, buka meteran dan servis`}
               style={{ padding: '18px', textAlign: 'left', color: 'inherit', cursor: 'pointer', font: 'inherit', borderColor: isWaterStockCriticalCalc ? 'var(--c-red-strong)' : undefined }}
             >
@@ -1442,7 +1441,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               <button
                 type="button"
                 className="glass-card"
-                onClick={() => setActiveTab('karyawan_piutang')}
+                onClick={() => bukaTabDashboard('karyawan_piutang')}
                 style={{ padding: '14px', textAlign: 'left', color: 'inherit', cursor: 'pointer', font: 'inherit' }}
                 aria-label={`Piutang pelanggan ${AppStore.formatRupiah(totalPiutangPelanggan)}, buka rincian`}
               >

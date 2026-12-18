@@ -554,9 +554,8 @@ option { background: var(--surface-solid); color: var(--text-main); }
 .nav-brand { display: flex; align-items: center; gap: 10px; text-decoration: none; min-width: 0; min-height: 44px; flex: 1; }
 .nav-logo {
   width: 38px; height: 38px; border-radius: 12px; flex-shrink: 0; overflow: hidden;
-  display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
 }
-.nav-logo img { width: 100%; height: 100%; padding: 4px; object-fit: contain; }
+.nav-logo svg { display: block; }
 .nav-brand-name { display: block; font-size: 1rem; font-weight: 700; color: var(--text-main); line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav-sync { display: flex; align-items: center; gap: 6px; margin-top: 2px; font-size: 0.75rem; font-weight: 600; white-space: nowrap; }
 .nav-sync-titik { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
@@ -584,7 +583,8 @@ option { background: var(--surface-solid); color: var(--text-main); }
 .nav-item svg { flex-shrink: 0; }
 .nav-item:hover { background: var(--w-6); }
 .nav-item:disabled { opacity: 0.5; cursor: not-allowed; }
-.nav-item[aria-current="page"] { background: rgba(2, 132, 199, 0.16); color: var(--c-sky); font-weight: 700; }
+.nav-item[aria-current] { background: rgba(2, 132, 199, 0.16); color: var(--c-sky); font-weight: 700; }
+.nav-anak { display: none; }
 .nav-item-nama { flex: 1; min-width: 0; }
 .nav-keluar { color: var(--c-red); }
 .nav-angka {
@@ -618,7 +618,7 @@ option { background: var(--surface-solid); color: var(--text-main); }
 @media (min-width: 1024px) {
   .app-nav {
     position: fixed; top: 0; left: 0; bottom: 0; width: 264px; margin: 0; padding: 16px 12px;
-    border-radius: 0; overflow-y: auto; z-index: 40; display: flex; flex-direction: column;
+    border-radius: 0; overflow: hidden; z-index: 40; display: flex; flex-direction: column;
   }
   .nav-top { flex-wrap: wrap; }
   .nav-brand { flex: 1 1 0; }
@@ -628,9 +628,17 @@ option { background: var(--surface-solid); color: var(--text-main); }
   .nav-kas { order: 3; flex: 1 0 100%; margin-top: 8px; padding: 8px 12px; display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; }
   .nav-menu-btn { display: none !important; }
   .nav-tutup-samping { display: inline-flex; }
-  .nav-panel { display: flex; flex: 1; margin-top: 18px; gap: 16px; }
+  .nav-panel { display: flex; flex: 1; min-height: 0; margin-top: 18px; gap: 12px; }
+  /* Daftar menu bergulir sendiri di layar pendek; nama akun di bawah selalu terlihat */
+  .nav-links { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 3px 6px; scrollbar-width: thin; scrollbar-color: var(--glass-border) transparent; }
+  .nav-anak { display: flex; flex-direction: column; gap: 2px; margin-left: 20px; padding-left: 10px; border-left: 1px solid var(--glass-border); }
+  .nav-anak .nav-item { min-height: 36px; padding: 6px 10px; }
+  .nav-induk[aria-current="page"] { background: transparent; color: var(--text-main); }
+  .nav-induk[aria-current="page"]:hover { background: var(--w-6); }
   .nav-item { min-height: 40px; }
-  .nav-user { margin-top: auto; }
+  .nav-user { flex-shrink: 0; }
+  /* Tab dashboard ada di menu samping; kalau menunya disembunyikan, tab muncul lagi di halaman */
+  html:not([data-menu="tutup"]) .tab-dashboard { display: none; }
   .app-shell { padding-left: 264px; }
   html[data-menu="tutup"] .app-nav { display: none; }
   html[data-menu="tutup"] .app-shell { padding-left: 0; padding-top: 56px; }
