@@ -827,6 +827,13 @@ button.kartu-angka { cursor: pointer; }
 .rincian-shift { list-style: none; margin: 0 0 12px; padding: 4px 14px; border-radius: 10px; background: var(--inset-60); }
 .rincian-shift li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.85rem; color: var(--text-2); }
 .rincian-shift strong { white-space: nowrap; color: var(--text-main); }
+.daftar-staf { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.daftar-staf article { display: flex; flex-direction: column; border: 1px solid var(--glass-border); border-radius: 14px; padding: 12px 14px; }
+.daftar-staf .keu-kepala { align-items: flex-start; }
+.daftar-staf small { display: block; font-size: 0.85rem; font-weight: 400; color: var(--text-muted); }
+.daftar-staf article > ul:not(.rincian-shift) { list-style: none; margin: 0 0 12px; padding: 0; }
+.daftar-staf article > ul:not(.rincian-shift) li { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-top: 1px solid var(--glass-border); font-size: 0.95rem; color: var(--text-2); }
+.daftar-staf li strong { white-space: nowrap; color: var(--text-main); }
 .keluar-kanan { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 
 /* Tab dashboard: rata, muat di HP tanpa digeser */

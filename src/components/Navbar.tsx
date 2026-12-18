@@ -45,6 +45,7 @@ export default function Navbar() {
   const [notifList, setNotifList] = useState<NotifikasiOwner[]>([]);
   const [showNotif, setShowNotif] = useState<boolean>(false);
   const [menungguSetoran, setMenungguSetoran] = useState<number>(0);
+  const [berhutang, setBerhutang] = useState<number>(0);
   const [showGantiPassword, setShowGantiPassword] = useState<boolean>(false);
   const [pesananMasukBaru, setPesananMasukBaru] = useState<number>(0);
   const [onlineAntaran, setOnlineAntaran] = useState<number>(0);
@@ -72,6 +73,7 @@ export default function Navbar() {
     pesananMasukSebelumnya.current = hitungBunyi;
     setPesananMasukBaru(baru);
     setOnlineAntaran(antaran);
+    setBerhutang(AppStore.getKontak().filter(k => (k.hutang_saat_ini || 0) > 0).length);
     setTampilPesananMasuk(!!AppStore.getPengaturan().pesan_online_aktif || AppStore.getPesananMasuk().length > 0);
     setMenungguSetoran(AppStore.getSetoranOwner().filter(s => s.status === 'menunggu').length + AppStore.getUangPegangan().filter(x => x.jenis === 'kembali' && x.status === 'menunggu').length);
   };
@@ -221,7 +223,7 @@ export default function Navbar() {
   type ItemMenu = { href: string; nama: string; Ikon: LucideIcon; jumlah?: number; ketJumlah?: string };
   const online: ItemMenu = { href: '/kasir/pesanan-masuk', nama: 'Pesanan Online', Ikon: Inbox, jumlah: pesananMasukBaru, ketJumlah: 'pesanan online baru' };
   const peta: ItemMenu = { href: '/peta', nama: 'Peta Pelanggan', Ikon: Map };
-  const pelanggan: ItemMenu = { href: '/admin/kontak', nama: 'Pelanggan & Reseller', Ikon: Users };
+  const pelanggan: ItemMenu = { href: '/admin/kontak', nama: 'Pelanggan & Reseller', Ikon: Users, jumlah: berhutang, ketJumlah: 'pelanggan berhutang' };
   const rekap: ItemMenu = { href: '/rekap', nama: 'Rekap Penjualan', Ikon: BarChart3 };
   const panduan: ItemMenu = { href: '/panduan', nama: 'Panduan', Ikon: BookOpen };
 

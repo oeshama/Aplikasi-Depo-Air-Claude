@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import { Kontak, TipeKontak, Pesanan, PengaturanDepo, ZoneOngkir, Produk } from '@/lib/types';
 import ZonaSelect from '@/components/ZonaSelect';
 import EksporPelangganSheet from '@/components/EksporPelangganSheet';
+import { DaftarBerhutang, DaftarGalonDipinjam } from '@/components/TagihanPelanggan';
 import LokasiField from '@/components/LokasiField';
 import { koordinatValid, urlGoogleMaps } from '@/lib/geo';
 import { kelompokHpGanda } from '@/lib/sebaran';
@@ -20,6 +21,12 @@ export default function AdminKontakPage() {
   const [search, setSearch] = useState('');
   const [tampil, setTampil] = useState(BARIS); // daftar ditambah sedikit demi sedikit supaya HP tidak berat
   const [showEkspor, setShowEkspor] = useState(false);
+  // Bagian yang dilihat. Tautan dari Dashboard membuka langsung daftar berhutang (?lihat=berhutang)
+  const [lihat, setLihat] = useState<'semua' | 'berhutang' | 'galon'>('semua');
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('lihat');
+    if (q === 'berhutang' || q === 'galon') setLihat(q);
+  }, []);
   
   // Modal / Form state
   const [showModal, setShowModal] = useState(false);
@@ -178,6 +185,9 @@ export default function AdminKontakPage() {
     k.alamat.toLowerCase().includes(search.toLowerCase())
   ));
 
+  const pinjamanGalon = (pengaturan.galon_pinjaman_pelanggan || []).filter(g => (g.jumlah_galon || 0) > 0);
+  const jumlahBerhutang = kontakList.filter(k => (k.hutang_saat_ini || 0) > 0).length;
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
       
@@ -203,6 +213,13 @@ export default function AdminKontakPage() {
 
       {/* Filter & Search */}
       <div className="glass-card" style={{ padding: '16px' }}>
+        <div className="seg-grid seg-tiga" role="radiogroup" aria-label="Tampilkan" style={{ marginBottom: '12px' }}>
+          {([['semua', 'Semua', 0], ['berhutang', 'Berhutang', jumlahBerhutang], ['galon', 'Galon dipinjam', pinjamanGalon.length]] as const).map(([id, nama, jumlah]) => (
+            <button key={id} type="button" role="radio" aria-checked={lihat === id} className="seg-btn" onClick={() => setLihat(id)}>
+              {nama}{jumlah > 0 ? ` (${jumlah})` : ''}
+            </button>
+          ))}
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
           <Search size={18} color="#94a3b8" />
           <input 
@@ -331,8 +348,11 @@ export default function AdminKontakPage() {
         </div>
       )}
 
+      {lihat === 'berhutang' && <DaftarBerhutang kontak={kontakList} cari={search} />}
+      {lihat === 'galon' && <DaftarGalonDipinjam pinjaman={pinjamanGalon} kontak={kontakList} cari={search} />}
+
       {/* Pelanggan yang terdaftar dua kali dengan nomor HP sama */}
-      {(() => {
+      {lihat === 'semua' && (() => {
         const ganda = kelompokHpGanda(kontakList);
         if (ganda.length === 0) return null;
         return (
@@ -361,7 +381,7 @@ export default function AdminKontakPage() {
       })()}
 
       {/* Tabel Baris List Pelanggan & Reseller */}
-      <div className="glass-card animate-fade-in" style={{ padding: '20px' }}>
+      {lihat === 'semua' && <div className="glass-card animate-fade-in" style={{ padding: '20px' }}>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
           Lokasi di peta: <strong style={{ color: 'var(--text-main)' }}>{kontakList.filter(k => koordinatValid(k.lat, k.lng)).length} dari {kontakList.length}</strong> pelanggan sudah punya lokasi.
         </p>
@@ -528,7 +548,7 @@ export default function AdminKontakPage() {
             )}
           </>
         )}
-      </div>
+      </div>}
 
     </div>
   );

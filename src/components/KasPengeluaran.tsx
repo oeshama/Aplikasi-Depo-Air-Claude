@@ -39,6 +39,9 @@ interface Props {
 const PER_HALAMAN = 10;
 const masukBiaya: (p: Pengeluaran) => boolean = adalahBiaya;
 const uangMasuk = (p: Pengeluaran) => p.tipe_arus_kas === 'masuk' || p.kategori === 'pengembalian_kasbon';
+export const namaSumberKas = (p: Pengeluaran): string => p.sumber_kas === 'kas_besar' ? 'kas besar'
+  : p.sumber_kas === 'rekening' ? (p.rekening_id ? AppStore.namaAkun(p.rekening_id) : 'rekening')
+    : p.sumber_kas === 'pegangan' ? 'uang pegangan' : 'laci kasir';
 const jenisDari = (p: Pengeluaran) => p.kategori || 'lain_lain';
 const namaJenis = (k: string) => LABEL_KATEGORI[k] || k.replace(/_/g, ' ');
 
@@ -55,9 +58,6 @@ export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerk
   };
   // Jam tutup saja kalau masih di hari yang sama
   const sampai = (buka: string, tutup: string) => (waktu(buka).split(', ')[0] === waktu(tutup).split(', ')[0] ? waktu(tutup).split(', ')[1] : waktu(tutup));
-  const sumber = (p: Pengeluaran) => p.sumber_kas === 'kas_besar' ? 'kas besar'
-    : p.sumber_kas === 'rekening' ? (p.rekening_id ? AppStore.namaAkun(p.rekening_id) : 'rekening')
-      : p.sumber_kas === 'pegangan' ? 'uang pegangan' : 'laci kasir';
 
   // Uang keluar per jenis, dari yang terbesar
   const keluar = pengeluaran.filter(p => !uangMasuk(p));
@@ -254,7 +254,7 @@ export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerk
                   <div>
                     <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{p.peruntukan}</span>
                     <small>{waktu(p.tanggal)} - {namaJenis(jenisDari(p))}{p.karyawan_nama ? ` untuk ${p.karyawan_nama}` : ''}</small>
-                    <small>{masuk ? 'Masuk ke' : 'Dari'} {sumber(p)}, dicatat {p.kasir_nama}</small>
+                    <small>{masuk ? 'Masuk ke' : 'Dari'} {namaSumberKas(p)}, dicatat {p.kasir_nama}</small>
                     {p.kategori === 'pembelian_air_baku' && liter > 0 && (
                       <small>
                         {liter.toLocaleString('id-ID')} liter, Rp {((p.nominal || 0) / liter).toLocaleString('id-ID', { maximumFractionDigits: 1 })} per liter{p.nama_vendor_pengirim ? `, dari ${p.nama_vendor_pengirim}` : ''}

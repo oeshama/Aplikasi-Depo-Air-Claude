@@ -8,7 +8,7 @@ export type TabDashboard = 'overview' | 'keuangan' | 'karyawan_piutang' | 'pemel
 export const TAB_DASHBOARD: { id: TabDashboard; nama: string; Ikon: LucideIcon; ketJumlah?: string }[] = [
   { id: 'overview', nama: 'Ringkasan', Ikon: LayoutDashboard, ketJumlah: 'antaran terlambat' },
   { id: 'keuangan', nama: 'Kas dan pengeluaran', Ikon: DollarSign },
-  { id: 'karyawan_piutang', nama: 'Staf dan piutang', Ikon: Users, ketJumlah: 'pelanggan berhutang' },
+  { id: 'karyawan_piutang', nama: 'Staf', Ikon: Users },
   { id: 'pemeliharaan', nama: 'Mesin dan servis', Ikon: Wrench },
   { id: 'riwayat', nama: 'Riwayat', Ikon: FileText },
 ];
@@ -21,10 +21,8 @@ const ganti = (baru: Keadaan) => { keadaan = baru; pendengar.forEach(f => f()); 
 
 export const bukaTabDashboard = (tab: TabDashboard) => { if (tab !== keadaan.tab) ganti({ ...keadaan, tab }); };
 
-export const aturJumlahTab = (overview: number, karyawan_piutang: number) => {
-  if (keadaan.jumlah.overview !== overview || keadaan.jumlah.karyawan_piutang !== karyawan_piutang) {
-    ganti({ ...keadaan, jumlah: { overview, karyawan_piutang } });
-  }
+export const aturJumlahTab = (overview: number) => {
+  if (keadaan.jumlah.overview !== overview) ganti({ ...keadaan, jumlah: { overview } });
 };
 
 export function useTabDashboard(): Keadaan {
