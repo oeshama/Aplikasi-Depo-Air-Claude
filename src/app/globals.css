@@ -806,6 +806,29 @@ button.kartu-angka { cursor: pointer; }
   .setoran-tombol .btn-success { font-size: 0.95rem; }
 }
 
+/* Dashboard: Kas dan pengeluaran */
+.keluar-jenis { display: flex; flex-direction: column; gap: 2px; margin: 0 -8px; }
+.keluar-jenis button {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 12px; min-height: 44px; padding: 7px 8px; border: 0; border-radius: 8px;
+  background: transparent; color: var(--text-2); font: inherit; font-size: 0.95rem; text-align: left; cursor: pointer;
+}
+.keluar-jenis button:hover { background: var(--w-5); }
+.keluar-jenis strong { color: var(--text-main); white-space: nowrap; }
+.keluar-jenis i { grid-column: 1 / -1; display: block; height: 8px; border-radius: 4px; background: var(--w-10); overflow: hidden; }
+.keluar-jenis i b { display: block; height: 100%; border-radius: 4px; background: var(--c-sky); }
+.daftar-shift details { border-top: 1px solid var(--glass-border); }
+.daftar-shift details:first-child { border-top: 0; }
+.daftar-shift summary { display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 8px 0; font-size: 0.95rem; cursor: pointer; list-style: none; }
+.daftar-shift summary::-webkit-details-marker { display: none; }
+.daftar-shift summary svg { flex-shrink: 0; color: var(--text-muted); transition: transform 0.2s; }
+.daftar-shift details[open] summary svg { transform: rotate(180deg); }
+.shift-nama { flex: 1; min-width: 0; color: var(--text-main); }
+.shift-nama small { display: block; font-size: 0.85rem; color: var(--text-muted); }
+.rincian-shift { list-style: none; margin: 0 0 12px; padding: 4px 14px; border-radius: 10px; background: var(--inset-60); }
+.rincian-shift li { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.85rem; color: var(--text-2); }
+.rincian-shift strong { white-space: nowrap; color: var(--text-main); }
+.keluar-kanan { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+
 /* Tab dashboard: rata, muat di HP tanpa digeser */
 .tab-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; padding: 6px; }
 .tab-tombol {

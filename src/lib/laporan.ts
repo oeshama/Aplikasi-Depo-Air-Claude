@@ -32,6 +32,7 @@ export const LABEL_KATEGORI: Record<string, string> = {
   pembelian_air_baku: 'Pembelian air baku',
   bayar_hutang_toko: 'Bayar hutang toko',
   pembelian_aset: 'Beli peralatan / aset',
+  koreksi_batal: 'Koreksi pesanan batal',
 };
 
 function awalHari(d: Date): Date { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; }

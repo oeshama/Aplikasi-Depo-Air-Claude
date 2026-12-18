@@ -15,14 +15,15 @@ import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, JenisTarget } f
 import { PeriodeFilter, dalamRentang, dasarTarget, deretOmzet, labelPeriode, rentangPembanding, rentangPeriode, teksTanggalPeriode } from '@/lib/periode';
 import PilihPeriode from '@/components/PilihPeriode';
 import GrafikOmzet from '@/components/GrafikOmzet';
+import KasPengeluaran from '@/components/KasPengeluaran';
 import { ambilFotoMeter } from '@/lib/sync';
 import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import {
   LayoutDashboard, AlertTriangle, Users, Droplets, ArrowUpRight, Clock, Truck,
-  Package, CheckCircle, RotateCcw, Target, PieChart, AlertCircle, ArrowDownRight,
-  BellOff, Volume2, TrendingDown, Banknote, Trash2, Eye, UserCheck,
-  Check, X, Search, History as HistoryIcon, Receipt
+  Package, CheckCircle, RotateCcw, Target, AlertCircle, ArrowDownRight,
+  BellOff, Volume2, Banknote, Trash2, Eye, UserCheck,
+  Check, X, Search, History as HistoryIcon
 } from 'lucide-react';
 
 const JENIS_TARGET: { id: JenisTarget; label: string; satuan: string }[] = [
@@ -75,14 +76,9 @@ export default function OwnerDashboardPage() {
   const [showMeteran, setShowMeteran] = useState<boolean>(false);
 
   // Pagination State for Tables
-  const [pengeluaranPage, setPengeluaranPage] = useState<number>(1);
-  // Rincian pengeluaran kasir: kosong = ikut periode di atas; diisi = laporan untuk tanggal pilihan (YYYY-MM-DD)
-  const [rincianDari, setRincianDari] = useState<string>('');
-  const [rincianSampai, setRincianSampai] = useState<string>('');
   const [riwayatPage, setRiwayatPage] = useState<number>(1);
   const [riwayatSearch, setRiwayatSearch] = useState<string>('');
   const [riwayatStatus, setRiwayatStatus] = useState<'semua' | 'belum' | 'terkirim' | 'batal'>('semua');
-  const ITEMS_PER_PAGE_EXPENSE = 8;
   const ITEMS_PER_PAGE_TRANSACTIONS = 10;
 
   // Modal Bayar Hak Staf / Ongkir State
@@ -541,20 +537,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
   const filteredPesanan = (pesananList || []).filter(p => p && dalamRentang(p.created_at, rentang));
   const filteredPengeluaran = (pengeluaranList || []).filter(p => p && dalamRentang(p.tanggal, rentang));
-  const rincianTanggalDipilih = !!(rincianDari || rincianSampai);
-  const pengeluaranRincian = rincianTanggalDipilih
-    ? (pengeluaranList || []).filter(p => {
-        if (!p || !p.tanggal) return false;
-        const t = AppStore.tanggalDariIso(p.tanggal);
-        return (!rincianDari || t >= rincianDari) && (!rincianSampai || t <= rincianSampai);
-      })
-    : filteredPengeluaran;
-  const rincianTotalKeluar = pengeluaranRincian
-    .filter(p => !(p.tipe_arus_kas === 'masuk' || p.kategori === 'pengembalian_kasbon'))
-    .reduce((a, p) => a + (p.nominal || 0), 0);
-  const rincianTotalMasuk = pengeluaranRincian
-    .filter(p => p.tipe_arus_kas === 'masuk' || p.kategori === 'pengembalian_kasbon')
-    .reduce((a, p) => a + (p.nominal || 0), 0);
   // Setoran kurir yang diterima kasir pada periode terpilih
   const totalSetoranPeriode = (setoranList || []).filter(s => s && !s.dibatalkan && dalamRentang(s.tanggal, rentang)).reduce((acc, s) => acc + (s.nominal || 0), 0);
   const totalUangDiKurir = saldoKurirList.reduce((acc, k) => acc + Math.max(0, k.saldo), 0);
@@ -564,7 +546,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   // Penjualan saja: pesanan batal dan nota pelunasan hutang tidak dihitung (pelunasan hanya menagih penjualan yang sudah dihitung)
   const totalOmzet = filteredPesanan.filter(adalahPenjualan).reduce((acc, p) => acc + (p?.total_akhir || 0), 0);
   // Tunai langsung + setoran kurir (pesanan antar tunai baru dihitung saat kurir menyetor)
-  const totalTunaiMasuk = AppStore.totalTunaiLangsung(filteredPesanan) + totalSetoranPeriode;
+  const tunaiLangsungPeriode = AppStore.totalTunaiLangsung(filteredPesanan);
+  const totalTunaiMasuk = tunaiLangsungPeriode + totalSetoranPeriode;
 
   const totalPengeluaranKeluar = filteredPengeluaran
     .filter(p => p && p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon')
@@ -580,8 +563,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const filteredShiftList = (shiftList || []).filter(s => s && dalamRentang(s.waktu_buka, rentang));
   const closedShiftList = filteredShiftList.filter(s => s.status === 'tutup');
 
-  const totalModalAwalShift = closedShiftList.reduce((acc, s) => acc + (s.saldo_awal || 0), 0);
-  const totalKasFisikAktualShift = closedShiftList.reduce((acc, s) => acc + (s.saldo_akhir_aktual || 0), 0);
   const totalSelisihKasShift = closedShiftList.reduce((acc, s) => acc + (s.selisih || 0), 0);
   const hasClosedShift = closedShiftList.length > 0;
 
@@ -688,14 +669,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     isHppEstimated = true;
   }
 
-  const hppPerLiterFormatted = Number(hppPerLiter.toFixed(1));
   // Laba rugi memakai rumus bersama (src/lib/labaRugi.ts), sama dengan Laporan PDF
   const lr = hitungLabaRugi(filteredPesanan, filteredPengeluaran, produkList, hppPerLiter);
-  const totalHppAirTerjual = lr.hpp;
-
-  // Biaya operasional lain-lain (selain pembelian air baku)
-  const totalBiayaOperasionalLainnya = lr.biayaOperasional;
-  const labaKotor = lr.labaKotor;
   const labaBersih = lr.labaBersih; // boleh minus (rugi)
   const profitMarginPercent = lr.marginPersen;
 
@@ -747,15 +722,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     }
   };
 
-  const formatTanggalJam = (dateStr: string) => {
-    try {
-      const d = new Date(dateStr);
-      return d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }) + ' ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-    } catch (e) {
-      return dateStr;
-    }
-  };
-
   const formatProdukRingkas = (items: Pesanan['items']) => {
     if (!items || items.length === 0) return '-';
     return items.map(item => `${item.nama_produk} (x${item.jumlah})`).join(', ');
@@ -794,13 +760,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const activeKomponenList = (pengaturan.komponen_servis_list || []).filter(k => k.aktif);
 
   // Pagination Calculations
-  const totalPengeluaranPages = Math.max(1, Math.ceil(pengeluaranRincian.length / ITEMS_PER_PAGE_EXPENSE));
-  const currentPengeluaranPage = Math.min(pengeluaranPage, totalPengeluaranPages);
-  const paginatedPengeluaran = pengeluaranRincian.slice(
-    (currentPengeluaranPage - 1) * ITEMS_PER_PAGE_EXPENSE,
-    currentPengeluaranPage * ITEMS_PER_PAGE_EXPENSE
-  );
-
   const grupStatus = (p: Pesanan): 'belum' | 'terkirim' | 'batal' =>
     p.status_pesanan === 'batal' ? 'batal'
       : (p.status_pesanan === 'terkirim' || p.status_pesanan === 'selesai') ? 'terkirim' : 'belum';
@@ -858,7 +817,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     );
   };
 
-  // Hitungan kas satu shift (dipakai tabel di layar lebar dan kartu di HP)
+  // Hitungan kas satu shift (dipakai tab Kas dan pengeluaran)
   const hitungBarisShift = (s: ShiftKasir) => {
       const isShiftBuka = s.status === 'buka';
       const shiftBukaTime = new Date(s.waktu_buka).getTime();
@@ -887,336 +846,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       const ekspektasiKasShift = (s.saldo_awal + tunaiMasukShift + kasbonKembaliShift) - kasKeluarShift - kasShiftIni.diserahkanOwner;
       const kasFisikAktualShift = isShiftBuka ? ekspektasiKasShift : (s.saldo_akhir_aktual ?? ekspektasiKasShift);
       const selisihShift = isShiftBuka ? 0 : (s.selisih ?? (kasFisikAktualShift - ekspektasiKasShift));
-    return { isShiftBuka, tunaiMasukShift, kasKeluarShift, ekspektasiKasShift, kasFisikAktualShift, selisihShift };
-  };
-
-  const renderRekapKasAndShiftAuditSection = () => {
-    return (
-      <div className="glass-card animate-fade-in" style={{ padding: '24px', borderTop: '4px solid var(--c-red-strong)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
-          <div>
-            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <TrendingDown size={22} color="#f87171" /> Setoran Kas dan Audit Shift ({namaPeriode})
-            </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
-              Rangkuman modal kas awal kasir, hasil setoran tunai, pengeluaran kas, serta audit selisih kas fisik.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <span className="badge badge-primary">{filteredShiftList.length} Shift Kasir</span>
-            <span className="badge badge-danger">{filteredPengeluaran.length} Item Pengeluaran</span>
-          </div>
-        </div>
-
-        {/* 5 Box Summary Cards */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '24px' }}>
-          <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Modal Kas Laci Awal</span>
-            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
-              {AppStore.formatRupiah(totalModalAwalShift)}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Dari {closedShiftList.length} shift tutup</span>
-          </div>
-
-          <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total Tunai Masuk</span>
-            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
-              +{AppStore.formatRupiah(totalTunaiMasuk + totalPengembalianKasbon)}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Penjualan &amp; Kasbon Kembali</span>
-          </div>
-
-          <div style={{ background: 'rgba(239, 68, 68, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)' }}>Total Kas Keluar</span>
-            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
-              -{AppStore.formatRupiah(totalPengeluaranKeluar)}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)' }}>Ongkir, Gaji, Kasbon, Air</span>
-          </div>
-
-          <div style={{ background: 'rgba(2, 132, 199, 0.15)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--c-blue-soft)' }}>Kas Fisik di Tangan (Aktual)</span>
-            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
-              {AppStore.formatRupiah(hasClosedShift ? totalKasFisikAktualShift : kasBersihSetoranOwner)}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>Di-entry Kasir saat Tutup</span>
-          </div>
-
-          <div style={{ 
-            background: hasClosedShift && totalSelisihKasShift < 0 ? 'rgba(239, 68, 68, 0.2)' : hasClosedShift && totalSelisihKasShift > 0 ? 'rgba(56, 189, 248, 0.2)' : 'rgba(16, 185, 129, 0.15)', 
-            padding: '14px', 
-            borderRadius: '12px', 
-            border: `2px solid ${hasClosedShift && totalSelisihKasShift < 0 ? 'var(--c-red-strong)' : hasClosedShift && totalSelisihKasShift > 0 ? 'var(--c-sky)' : 'var(--c-green)'}` 
-          }}>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-2)', fontWeight: 700 }}>AUDIT SELISIH KAS</span>
-            <h4 style={{ fontSize: '1.25rem', fontWeight: 900, color: hasClosedShift && totalSelisihKasShift < 0 ? 'var(--c-red)' : hasClosedShift && totalSelisihKasShift > 0 ? 'var(--c-sky)' : 'var(--c-green)', marginTop: '4px' }}>
-              {!hasClosedShift ? 'Belum Ada Tutup' : totalSelisihKasShift === 0 ? 'PAS (Rp 0)' : totalSelisihKasShift < 0 ? `-${AppStore.formatRupiah(Math.abs(totalSelisihKasShift))}` : `+${AppStore.formatRupiah(totalSelisihKasShift)}`}
-            </h4>
-            <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
-              {!hasClosedShift ? 'Shift kasir masih aktif' : totalSelisihKasShift === 0 ? 'Kas fisik 100% cocok' : totalSelisihKasShift < 0 ? 'Kurang Setor (Tekor)' : 'Lebih Setor (Surplus)'}
-            </span>
-          </div>
-        </div>
-
-        {/* SUB-SECTION 1: Tabel Audit Shift Kasir */}
-        <div style={{ marginBottom: '28px' }}>
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Receipt size={18} color="#38bdf8" /> Riwayat &amp; Audit Shift Kasir ({namaPeriode})
-          </h4>
-          {filteredShiftList.length === 0 ? (
-            <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', background: 'var(--inset-40)', borderRadius: '10px' }}>
-              Belum ada riwayat pembukaan/penutupan shift kasir untuk {namaPeriode}.
-            </div>
-          ) : (
-            <>
-            <div className="tabel-shift-lebar" style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', textAlign: 'left', background: 'var(--inset-60)' }}>
-                    <th style={{ padding: '10px' }}>Waktu Shift (Buka - Tutup)</th>
-                    <th style={{ padding: '10px' }}>Kasir</th>
-                    <th style={{ padding: '10px', textAlign: 'right' }}>Modal Awal</th>
-                    <th style={{ padding: '10px', textAlign: 'right' }}>Tunai Masuk</th>
-                    <th style={{ padding: '10px', textAlign: 'right' }}>Kas Keluar</th>
-                    <th style={{ padding: '10px', textAlign: 'right' }}>Ekspektasi Kas</th>
-                    <th style={{ padding: '10px', textAlign: 'right' }}>Kas Fisik (Aktual)</th>
-                    <th style={{ padding: '10px', textAlign: 'center' }}>Audit Selisih</th>
-                    <th style={{ padding: '10px', textAlign: 'center' }}>Foto Meter</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredShiftList.map(s => {
-                    const { isShiftBuka, tunaiMasukShift, kasKeluarShift, ekspektasiKasShift, kasFisikAktualShift, selisihShift } = hitungBarisShift(s);
-
-                    return (
-                      <tr key={s.id} style={{ borderBottom: '1px solid var(--w-6)' }}>
-                        <td style={{ padding: '10px', color: 'var(--text-2)', whiteSpace: 'nowrap' }}>
-                          <div><b>Buka:</b> {formatTanggalJam(s.waktu_buka)}</div>
-                          <div style={{ fontSize: '0.75rem', color: s.waktu_tutup ? 'var(--text-muted)' : 'var(--c-sky)' }}>
-                            <b>Tutup:</b> {s.waktu_tutup ? formatTanggalJam(s.waktu_tutup) : 'Masih Aktif'}
-                          </div>
-                        </td>
-                        <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
-                          {s.kasir_nama || 'Kasir'}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right', color: 'var(--c-sky)', fontWeight: 600 }}>
-                          {AppStore.formatRupiah(s.saldo_awal)}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right', color: 'var(--c-green)', fontWeight: 600 }}>
-                          +{AppStore.formatRupiah(tunaiMasukShift)}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right', color: 'var(--c-red)', fontWeight: 600 }}>
-                          -{AppStore.formatRupiah(kasKeluarShift)}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right', color: 'var(--text-2)', fontWeight: 600 }}>
-                          {AppStore.formatRupiah(ekspektasiKasShift)}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: 'var(--c-sky)' }}>
-                          {isShiftBuka ? <span style={{ color: 'var(--text-muted)', fontStyle: 'italic' }}>Shift berjalan</span> : AppStore.formatRupiah(kasFisikAktualShift)}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'center' }}>
-                          {isShiftBuka ? (
-                            <span className="badge badge-primary" style={{ fontSize: '0.75rem' }}>SHIFT AKTIF</span>
-                          ) : selisihShift === 0 ? (
-                            <span className="badge badge-success" style={{ fontSize: '0.75rem' }}>PAS (Rp 0)</span>
-                          ) : selisihShift < 0 ? (
-                            <span className="badge badge-danger" style={{ fontSize: '0.75rem' }}>Kurang {AppStore.formatRupiah(Math.abs(selisihShift))}</span>
-                          ) : (
-                            <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>Lebih +{AppStore.formatRupiah(selisihShift)}</span>
-                          )}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
-                          {(['awal', 'akhir'] as const).map(jenis => {
-                            const foto = fotoMeterList.find(f => f.shift_id === s.id && f.jenis === jenis);
-                            const meter = jenis === 'awal' ? s.meter_awal : s.meter_akhir;
-                            if (!foto) return null;
-                            return (
-                              <button
-                                key={jenis}
-                                type="button"
-                                className="btn btn-secondary btn-sm"
-                                onClick={() => lihatFoto(foto.id, { judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
-                                style={{ marginInline: '2px', fontSize: '0.75rem' }}
-                              >
-                                Foto {jenis}
-                              </button>
-                            );
-                          })}
-                          {!fotoMeterList.some(f => f.shift_id === s.id) && <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>-</span>}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-            <div className="kartu-shift-sempit">
-              {filteredShiftList.map(s => {
-                const { isShiftBuka, tunaiMasukShift, kasKeluarShift, ekspektasiKasShift, kasFisikAktualShift, selisihShift } = hitungBarisShift(s);
-                return (
-                  <div key={s.id} className="glass-card" style={{ padding: '12px 14px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                      <strong>{s.kasir_nama || 'Kasir'}</strong>
-                      {isShiftBuka ? (
-                        <span className="badge badge-primary" style={{ fontSize: '0.75rem' }}>SHIFT AKTIF</span>
-                      ) : selisihShift === 0 ? (
-                        <span className="badge badge-success" style={{ fontSize: '0.75rem' }}>PAS</span>
-                      ) : selisihShift < 0 ? (
-                        <span className="badge badge-danger" style={{ fontSize: '0.75rem' }}>Kurang {AppStore.formatRupiah(Math.abs(selisihShift))}</span>
-                      ) : (
-                        <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>Lebih +{AppStore.formatRupiah(selisihShift)}</span>
-                      )}
-                    </div>
-                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {formatTanggalJam(s.waktu_buka)} sampai {s.waktu_tutup ? formatTanggalJam(s.waktu_tutup) : 'masih aktif'}
-                    </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', marginTop: '8px', fontSize: '0.85rem' }}>
-                      <span style={{ color: 'var(--text-muted)' }}>Modal awal</span><strong style={{ textAlign: 'right' }}>{AppStore.formatRupiah(s.saldo_awal)}</strong>
-                      <span style={{ color: 'var(--text-muted)' }}>Tunai masuk</span><strong style={{ textAlign: 'right', color: 'var(--c-green)' }}>+{AppStore.formatRupiah(tunaiMasukShift)}</strong>
-                      <span style={{ color: 'var(--text-muted)' }}>Kas keluar</span><strong style={{ textAlign: 'right', color: 'var(--c-red)' }}>-{AppStore.formatRupiah(kasKeluarShift)}</strong>
-                      <span style={{ color: 'var(--text-muted)' }}>Ekspektasi</span><strong style={{ textAlign: 'right' }}>{AppStore.formatRupiah(ekspektasiKasShift)}</strong>
-                      <span style={{ color: 'var(--text-muted)' }}>Kas fisik</span><strong style={{ textAlign: 'right', color: 'var(--c-sky)' }}>{isShiftBuka ? 'berjalan' : AppStore.formatRupiah(kasFisikAktualShift)}</strong>
-                    </div>
-                    {(['awal', 'akhir'] as const).some(jenis => fotoMeterList.some(f => f.shift_id === s.id && f.jenis === jenis)) && (
-                      <div style={{ display: 'flex', gap: '6px', marginTop: '8px', flexWrap: 'wrap' }}>
-                        {(['awal', 'akhir'] as const).map(jenis => {
-                          const foto = fotoMeterList.find(f => f.shift_id === s.id && f.jenis === jenis);
-                          const meter = jenis === 'awal' ? s.meter_awal : s.meter_akhir;
-                          if (!foto) return null;
-                          return (
-                            <button
-                              key={jenis}
-                              type="button"
-                              className="btn btn-secondary btn-sm"
-                              onClick={() => lihatFoto(foto.id, { judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
-                            >
-                              Foto {jenis}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-            </>
-          )}
-        </div>
-
-        {/* SUB-SECTION 2: Tabel Pengeluaran Operasional */}
-        <div>
-          <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <TrendingDown size={18} color="#f87171" /> Rincian Pengeluaran Kasir ({rincianTanggalDipilih ? `${rincianDari || 'awal'} s/d ${rincianSampai || 'sekarang'}` : namaPeriode})
-          </h4>
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '12px' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-              Dari tanggal
-              <input type="date" className="form-input" value={rincianDari} max={rincianSampai || undefined} onChange={(e) => { setRincianDari(e.target.value); setPengeluaranPage(1); }} style={{ minHeight: '44px' }} />
-            </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-              Sampai tanggal
-              <input type="date" className="form-input" value={rincianSampai} min={rincianDari || undefined} onChange={(e) => { setRincianSampai(e.target.value); setPengeluaranPage(1); }} style={{ minHeight: '44px' }} />
-            </label>
-            <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={() => { const h = AppStore.tanggalHariIni(); setRincianDari(h); setRincianSampai(h); setPengeluaranPage(1); }}>Hari ini</button>
-            {rincianTanggalDipilih && (
-              <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={() => { setRincianDari(''); setRincianSampai(''); setPengeluaranPage(1); }}>Ikut periode di atas</button>
-            )}
-          </div>
-          <div role="status" style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '0.85rem', marginBottom: '10px', color: 'var(--text-2)' }}>
-            <span>{pengeluaranRincian.length} catatan</span>
-            <span>Uang keluar: <strong style={{ color: 'var(--c-red)' }}>{AppStore.formatRupiah(rincianTotalKeluar)}</strong></span>
-            {rincianTotalMasuk > 0 && <span>Uang masuk (kasbon kembali): <strong style={{ color: 'var(--c-green)' }}>{AppStore.formatRupiah(rincianTotalMasuk)}</strong></span>}
-          </div>
-          {pengeluaranRincian.length === 0 ? (
-            <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', background: 'var(--inset-40)', borderRadius: '10px' }}>
-              Tidak ada catatan pengeluaran kasir untuk {rincianTanggalDipilih ? 'tanggal yang dipilih' : namaPeriode}.
-            </div>
-          ) : (
-            <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
-                <thead>
-                  <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', textAlign: 'left', background: 'var(--inset-60)' }}>
-                    <th style={{ padding: '10px' }}>Tanggal &amp; Waktu</th>
-                    <th style={{ padding: '10px' }}>Isian Peruntukan / Keperluan</th>
-                    <th style={{ padding: '10px' }}>Karyawan Terkait</th>
-                    <th style={{ padding: '10px' }}>Kategori</th>
-                    <th style={{ padding: '10px' }}>Dicatat Oleh (Kasir)</th>
-                    <th style={{ padding: '10px', textAlign: 'right' }}>Nominal (Rp)</th>
-                    <th style={{ padding: '10px', textAlign: 'center' }}>Aksi</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {paginatedPengeluaran.map(item => {
-                    const isMasuk = item.tipe_arus_kas === 'masuk' || item.kategori === 'pengembalian_kasbon';
-                    return (
-                      <tr key={item.id} style={{ borderBottom: '1px solid var(--w-6)' }}>
-                        <td style={{ padding: '10px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {formatTanggalJam(item.tanggal)}
-                        </td>
-                        <td style={{ padding: '10px', fontWeight: 700, color: 'var(--text-main)' }}>
-                          {item.peruntukan}
-                          {item.kategori === 'pembelian_air_baku' && (
-                            <div style={{ fontSize: '0.75rem', color: 'var(--c-sky)', marginTop: '2px', fontWeight: 500 }}>
-                              Vendor: {item.nama_vendor_pengirim || '-'} | Vol: {item.volume_air_masuk_liter || 0} Liter | HPP Air: Rp {((item.nominal || 0) / (item.volume_air_masuk_liter || 1)).toFixed(1)}/L | Air: {AppStore.formatRupiah(item.harga_perolehan_air || 0)} | Tips Sopir: {AppStore.formatRupiah(item.tips_sopir_pengirim || 0)}
-                            </div>
-                          )}
-                          {item.catatan && (
-                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 400 }}>{item.catatan}</div>
-                          )}
-                        </td>
-                        <td style={{ padding: '10px', color: 'var(--c-sky)', fontWeight: 600 }}>
-                          {item.karyawan_nama ? (
-                            <span>{item.karyawan_nama}</span>
-                          ) : (
-                            <span style={{ color: 'var(--text-muted)' }}>-</span>
-                          )}
-                        </td>
-                        <td style={{ padding: '10px' }}>
-                          <span className={`badge ${isMasuk ? 'badge-success' : 'badge-secondary'}`} style={{ fontSize: '0.75rem' }}>
-                            {(item.kategori || 'lain_lain').replace('_', ' ').toUpperCase()}
-                          </span>
-                        </td>
-                        <td style={{ padding: '10px', color: 'var(--text-2)' }}>{item.kasir_nama}</td>
-                        <td style={{ padding: '10px', textAlign: 'right', fontWeight: 800, color: isMasuk ? 'var(--c-green)' : 'var(--c-red)' }}>
-                          {isMasuk ? `+${AppStore.formatRupiah(item.nominal)}` : `-${AppStore.formatRupiah(item.nominal)}`}
-                        </td>
-                        <td style={{ padding: '10px', textAlign: 'center' }}>
-                          <button 
-                            onClick={async () => {
-                              const dampak = AppStore.infoBatalPengeluaran(item.id);
-                              const alasan = await mintaTeks({ judul: `Batalkan pengeluaran "${item.peruntukan}"?`, isi: `Sebesar ${AppStore.formatRupiah(item.nominal)}. Uangnya dikembalikan ke hitungan kas.${dampak ? '\n\n' + dampak : ''}`, label: 'Alasan (mis. dobel atau salah catat)', tombol: 'Batalkan pengeluaran', bahaya: true });
-                              if (alasan === null) return;
-                              try {
-                                AppStore.batalkanPengeluaran(item.id, alasan);
-                              } catch (e: any) {
-                                alert(e?.message || 'Gagal membatalkan.');
-                              }
-                            }}
-                            className="btn btn-danger btn-sm"
-                            style={{ padding: '4px 8px', fontSize: '0.75rem' }}
-                            title="Batalkan pengeluaran (dobel atau salah)"
-                          >
-                            <Trash2 size={13} />
-                          </button>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-              {totalPengeluaranPages > 1 && (
-                <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '12px', marginTop: '12px' }}>
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={currentPengeluaranPage <= 1} onClick={() => setPengeluaranPage(currentPengeluaranPage - 1)}>Sebelumnya</button>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Halaman {currentPengeluaranPage} dari {totalPengeluaranPages}</span>
-                  <button type="button" className="btn btn-secondary btn-sm" disabled={currentPengeluaranPage >= totalPengeluaranPages} onClick={() => setPengeluaranPage(currentPengeluaranPage + 1)}>Berikutnya</button>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    );
+    return { isShiftBuka, tunaiMasukShift, kasbonKembaliShift, kasKeluarShift, diserahkanOwnerShift: kasShiftIni.diserahkanOwner, ekspektasiKasShift, kasFisikAktualShift, selisihShift };
   };
 
   return (
@@ -1549,61 +1179,19 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
   {/* TAB CONTENT 2: KEUANGAN & LABA RUGI */}
       {activeTab === 'keuangan' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* SECTION 3: Laporan Keuangan & Laba Rugi (Profit & Loss) */}
-          {currentUser?.role !== 'admin' && (
-            <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <PieChart size={22} color="#38bdf8" /> Laporan Keuangan &amp; Laba Rugi ({namaPeriode})
-              </h3>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
-                <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block' }}>1. Pendapatan Penjualan (Kotor)</span>
-                  <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
-                    {AppStore.formatRupiah(lr.omzetLaba)}
-                  </h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Penjualan yang sudah terkirim atau selesai</span>
-                  {lr.omzetMenunggu > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', display: 'block' }}>Belum dihitung: {AppStore.formatRupiah(lr.omzetMenunggu)} masih menunggu antar</span>}
-                  {lr.piutangDalamLaba > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', display: 'block' }}>Termasuk {AppStore.formatRupiah(lr.piutangDalamLaba)} yang belum dibayar pelanggan (piutang)</span>}
-                </div>
-
-                <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block' }}>2. HPP Air Baku Terjual</span>
-                  <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
-                    -{AppStore.formatRupiah(totalHppAirTerjual)}
-                  </h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                    {lr.literLaba} Liter x Rp {hppPerLiterFormatted}/L {isHppEstimated ? '(Standar Depo)' : '(Kas Vendor ÷ Liter)'}
-                  </span>
-                </div>
-
-                <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block' }}>3. Biaya Operasional Lainnya</span>
-                  <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
-                    -{AppStore.formatRupiah(totalBiayaOperasionalLainnya)}
-                  </h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>BBM, Gaji, Komisi &amp; Operasional Kas</span>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Tidak termasuk kasbon karyawan, pembelian air baku, pembayaran pinjaman, dan pembelian aset</span>
-                  {lr.pembelianAset > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-sky)', display: 'block' }}>Pembelian aset/peralatan (tidak dihitung): {AppStore.formatRupiah(lr.pembelianAset)}</span>}
-                </div>
-
-                <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(2, 132, 199, 0.2) 100%)', padding: '16px', borderRadius: '12px', border: '2px solid var(--c-green)' }}>
-                  <span style={{ fontSize: '0.85rem', color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green-soft)', fontWeight: 700, display: 'block' }}>{labaBersih < 0 ? '4. RUGI BERSIH' : '4. LABA BERSIH (PROFIT)'}</span>
-                  <h4 style={{ fontSize: '1.5rem', fontWeight: 900, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
-                    {AppStore.formatRupiah(labaBersih)}
-                  </h4>
-                  <span style={{ fontSize: '0.75rem', color: 'var(--c-green)' }}>
-                    Margin: {profitMarginPercent}% | Laba Kotor: {AppStore.formatRupiah(labaKotor)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* SECTION 6: Rekap Kas Setoran & Audit Shift Kasir */}
-          {renderRekapKasAndShiftAuditSection()}
-        </div>
+        <KasPengeluaran
+          namaPeriode={namaPeriode}
+          laba={currentUser?.role === 'admin' ? null : lr}
+          hppPerLiter={hppPerLiter}
+          hppPerkiraan={isHppEstimated}
+          tunaiLangsung={tunaiLangsungPeriode}
+          setoranKurir={totalSetoranPeriode}
+          pengeluaran={filteredPengeluaran}
+          shiftList={filteredShiftList}
+          hitungShift={hitungBarisShift}
+          fotoMeterList={fotoMeterList}
+          onLihatFoto={lihatFoto}
+        />
       )}
 
       {/* TAB CONTENT 3: GAJI STAF & PIUTANG */}
