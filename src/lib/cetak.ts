@@ -116,7 +116,7 @@ export function susunStrukPenjualan(p: Pesanan, peng: PengaturanDepo): BarisStru
     dua(`${item.nama_produk} x${item.jumlah}`, rp(item.subtotal));
     if (item.harga_khusus) kiri(`  @${rp(item.harga_satuan)} (harga khusus)`);
   });
-  if (p.total_ongkir > 0) dua('Ongkir Delivery', rp(p.total_ongkir));
+  if (p.total_ongkir > 0) dua('Ongkir antar', rp(p.total_ongkir));
   baris.push({ teks: garis(L) });
 
   dua('TOTAL', rp(p.total_akhir), true);

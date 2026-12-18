@@ -38,7 +38,7 @@ export default function EksporPelangganSheet({ isOpen, onClose }: { isOpen: bool
     <div style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '12px', display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap' }}>
       <div style={{ flex: '1 1 220px' }}>
         <div style={{ fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px' }}>{ikon} {judul}</div>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>{desk}</div>
+        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>{desk}</div>
       </div>
       <button type="button" className="btn btn-primary btn-sm" onClick={aksi}>{tombol}</button>
     </div>
@@ -51,7 +51,7 @@ export default function EksporPelangganSheet({ isOpen, onClose }: { isOpen: bool
           <h2 id="judul-ekspor" className="sheet-title">Ekspor dan backup pelanggan</h2>
           <button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={20} aria-hidden="true" /></button>
         </div>
-        <p style={{ fontSize: '0.88rem', margin: '0 0 12px' }}>
+        <p style={{ fontSize: '0.85rem', margin: '0 0 12px' }}>
           {info.jumlah} pelanggan, {info.adaKoordinat} di antaranya punya koordinat peta.
           Berkas memuat nama, nomor HP, alamat, zona, latitude dan longitude, tautan Google Maps, hutang, harga khusus, dan ringkasan pembelian.
         </p>
@@ -61,7 +61,7 @@ export default function EksporPelangganSheet({ isOpen, onClose }: { isOpen: bool
           {baris(<DatabaseBackup size={18} aria-hidden="true" />, 'Backup lengkap (JSON)', 'Semua data pelanggan apa adanya, termasuk harga khusus dan kode tautan pesan pribadi. Untuk disimpan sebagai cadangan.', 'Unduh backup', () => jalankan(unduhBackupPelanggan, 'Berkas backup'))}
         </div>
         {pesan && <p role="status" style={{ margin: '12px 0 0', fontSize: '0.85rem', fontWeight: 600 }}>{pesan}</p>}
-        <p style={{ margin: '12px 0 0', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+        <p style={{ margin: '12px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           Berkas berisi data pribadi pelanggan. Simpan di tempat aman dan jangan dibagikan sembarangan. Pelanggan umum (walk-in) tidak ikut diekspor.
         </p>
       </div>

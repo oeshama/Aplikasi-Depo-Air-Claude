@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi } from '@/lib/dialog';
 import React, { useState, useEffect } from 'react';
 import { ZoneOngkir } from '@/lib/types';
 import { AppStore } from '@/lib/store';
@@ -96,8 +97,8 @@ export default function AdminZonaPage() {
     setShowModal(false);
   };
 
-  const handleDeleteZona = (id: string, nama: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus "${nama}"?`)) {
+  const handleDeleteZona = async (id: string, nama: string) => {
+    if (await konfirmasi({ judul: `Hapus zona ${nama}?`, isi: 'Pelanggan yang memakai zona ini perlu dipilihkan zona lain.', tombol: 'Hapus', bahaya: true })) {
       const updated = zonaList.filter(z => z.id !== id);
       setZonaList(updated);
       AppStore.saveZona(updated);
@@ -122,11 +123,11 @@ export default function AdminZonaPage() {
       {/* Top Header */}
       <div className="glass-card animate-fade-in" style={{ padding: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <MapPin size={24} color="#0284c7" /> Pengaturan Zona & Tarif Ongkir Unit
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
-            Ongkir dihitung per unit galon/jerigen 30L saat delivery. Tambah, edit, atau sesuaikan tarif zona kapan saja.
+            Ongkir dihitung per unit galon/jerigen 30L saat diantar. Tambah, ubah, atau sesuaikan tarif zona kapan saja.
           </p>
         </div>
         <button onClick={openAddModal} className="btn btn-primary">
@@ -136,7 +137,7 @@ export default function AdminZonaPage() {
 
       {/* Add / Edit Zona Modal */}
       {showModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px', overflowY: 'auto'
@@ -147,7 +148,7 @@ export default function AdminZonaPage() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                {editingId ? 'Edit Zona Ongkir' : 'Tambah Zona Ongkir Baru'}
+                {editingId ? 'Ubah Zona Ongkir' : 'Tambah Zona Ongkir Baru'}
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={20} />
@@ -218,11 +219,11 @@ export default function AdminZonaPage() {
                   disabled={tanpaBatas}
                   required={!tanpaBatas}
                 />
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', cursor: 'pointer', fontSize: '0.9rem' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', minHeight: '44px', cursor: 'pointer', fontSize: '0.95rem' }}>
                   <input type="checkbox" checked={tanpaBatas} onChange={(e) => setTanpaBatas(e.target.checked)} style={{ width: '20px', height: '20px' }} />
                   Tanpa batas (zona terjauh)
                 </label>
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   Pelanggan yang jaraknya sampai batas ini (garis lurus dari depo) masuk zona ini. Dipakai untuk memeriksa apakah zona pelanggan sudah sesuai.
                 </span>
               </div>
@@ -278,8 +279,8 @@ export default function AdminZonaPage() {
               </button>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <button onClick={() => openEditModal(zona)} className="btn btn-secondary btn-sm" title="Edit Zona">
-                  <Edit3 size={14} /> Edit
+                <button onClick={() => openEditModal(zona)} className="btn btn-secondary btn-sm" title="Ubah zona">
+                  <Edit3 size={14} aria-hidden="true" /> Ubah
                 </button>
                 <button onClick={() => handleDeleteZona(zona.id, zona.nama_zona)} className="btn btn-danger btn-sm" title="Hapus Zona">
                   <Trash2 size={14} />

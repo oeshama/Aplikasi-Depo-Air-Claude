@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi } from '@/lib/dialog';
 import React, { useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { X, HandCoins, Check } from 'lucide-react';
@@ -33,7 +34,7 @@ export default function PeganganOwnerSection() {
 
   return (
     <section aria-labelledby="judul-pegangan" style={{ marginBottom: '24px' }}>
-      <h2 id="judul-pegangan" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>Uang pegangan kasir</h2>
+      <h2 id="judul-pegangan" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>Uang pegangan kasir</h2>
       <div className="glass-card" style={{ padding: '14px' }}>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
           Uang dari kas besar yang dipegang kasir di luar laci, mis. untuk beli air baku. Boleh diberikan sebelum kasir buka shift. Tidak memengaruhi hitungan laci.
@@ -47,7 +48,7 @@ export default function PeganganOwnerSection() {
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
               <strong>{x.kasir_nama} mengembalikan sisa</strong><strong style={{ color: 'var(--c-amber)' }}>{fmt(x.nominal)}</strong>
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{waktu(x.waktu)}</div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{waktu(x.waktu)}</div>
             <button type="button" className="btn btn-success btn-lg" style={{ width: '100%', marginTop: '8px' }}
               onClick={() => jalankan(() => { AppStore.terimaPengembalianPegangan(x.id); }, `Sisa ${fmt(x.nominal)} dari ${x.kasir_nama} masuk kembali ke kas besar.`)}>
               <Check size={20} aria-hidden="true" /> Terima sisa uang
@@ -59,9 +60,9 @@ export default function PeganganOwnerSection() {
           <div style={{ marginTop: '12px' }}>
             <div className="form-label">Menunggu diterima kasir</div>
             {beriMenunggu.map(x => (
-              <div key={x.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 0', fontSize: '0.88rem' }}>
+              <div key={x.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', padding: '6px 0', fontSize: '0.85rem' }}>
                 <span>{x.kasir_nama} - {fmt(x.nominal)}{x.tujuan ? ` (${x.tujuan})` : ''}</span>
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { if (confirm('Batalkan pemberian ini? Uangnya kembali ke kas besar.')) jalankan(() => { AppStore.batalkanUangPegangan(x.id); }, 'Pemberian dibatalkan.'); }}>Batalkan</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { if (await konfirmasi({ judul: 'Batalkan pemberian ini?', isi: 'Uangnya kembali ke kas besar.', tombol: 'Batalkan pemberian', bahaya: true })) jalankan(() => { AppStore.batalkanUangPegangan(x.id); }, 'Pemberian dibatalkan.'); }}>Batalkan</button>
               </div>
             ))}
           </div>
@@ -71,7 +72,7 @@ export default function PeganganOwnerSection() {
           <div style={{ marginTop: '12px' }}>
             <div className="form-label">Sedang dipegang kasir</div>
             {pemegang.map(k => (
-              <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.9rem' }}>
+              <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.95rem' }}>
                 <span>{k.nama}</span><strong>{fmt(k.saldo)}</strong>
               </div>
             ))}
@@ -82,7 +83,7 @@ export default function PeganganOwnerSection() {
           <details style={{ marginTop: '12px' }}>
             <summary style={{ cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Riwayat terakhir</summary>
             {riwayat.map(x => (
-              <div key={x.id} style={{ fontSize: '0.82rem', padding: '4px 0', color: 'var(--text-muted)' }}>
+              <div key={x.id} style={{ fontSize: '0.85rem', padding: '4px 0', color: 'var(--text-muted)' }}>
                 {waktu(x.waktu)} - {x.jenis === 'beri' ? `Diberi ke ${x.kasir_nama}` : `Sisa dari ${x.kasir_nama}`} {fmt(x.nominal)}{x.status === 'dibatalkan' ? ' (dibatalkan)' : ''}
               </div>
             ))}
@@ -110,7 +111,7 @@ export default function PeganganOwnerSection() {
                 <div className="form-group" style={{ marginBottom: '10px' }}>
                   <label className="form-label" htmlFor="pgg-nominal">Nominal (Rp)</label>
                   <input id="pgg-nominal" type="number" inputMode="numeric" className="form-input" value={nominal || ''} onChange={(e) => setNominal(Number(e.target.value))} placeholder="0" />
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>Kas besar saat ini {fmt(AppStore.getSaldoAkun('kas_besar'))}</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>Kas besar saat ini {fmt(AppStore.getSaldoAkun('kas_besar'))}</div>
                 </div>
                 <div className="form-group" style={{ marginBottom: '12px' }}>
                   <label className="form-label" htmlFor="pgg-tujuan">Untuk keperluan (opsional)</label>

@@ -1573,7 +1573,7 @@ export class AppStore {
     const dasar = `${apa} sebesar ${this.formatRupiah(nominal)} sudah tercatat hari ini pukul ${jam}`;
     const galat: any = new Error(menit < 30
       ? `${dasar} (${menit} menit lalu). Tidak dicatat lagi supaya tidak dobel. Kalau yang tadi salah, batalkan dulu yang lama.`
-      : `${dasar}. Tekan OK hanya kalau ini memang setoran yang berbeda.`);
+      : `${dasar}. Lanjutkan hanya kalau ini memang setoran yang berbeda.`);
     galat.kode = menit < 30 ? 'dobel_baru' : 'dobel_hari_ini';
     throw galat;
   }

@@ -1,5 +1,6 @@
 'use client';
 
+import { mintaTeks } from '@/lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { ChevronDown, ChevronUp, Wrench } from 'lucide-react';
@@ -118,14 +119,14 @@ export default function KoreksiKeuanganSection() {
   const daftar = semua.slice(0, tampil);
   const jumlahDobel = semua.filter(b => b.dobel).length;
 
-  const batalkan = (b: Butir) => {
+  const batalkan = async (b: Butir) => {
     let peringatan: string;
     if (b.jenis === 'keluar') { const dampak = AppStore.infoBatalPengeluaran(b.id); peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Uangnya kembali dihitung di kas dan catatan ini tidak ikut laba atau laporan lagi.${dampak ? '\n\n' + dampak : ''}`; }
     else if (b.jenis === 'kurir') peringatan = `Batalkan ${b.siapa} sebesar ${fmt(b.nominal)}? Uangnya kembali tercatat dibawa kurir dan keluar dari kas laci.`;
     else if (b.jenis === 'mutasi') peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Saldo kas besar atau rekening kembali seperti sebelum catatan ini. Kalau transaksi dua sisi, kedua sisinya dibatalkan.`;
     else if (b.jenis === 'pegangan') peringatan = `Batalkan "${b.siapa}" sebesar ${fmt(b.nominal)}? Saldo kas besar dan uang pegangan kasir kembali seperti sebelum catatan ini.`;
     else peringatan = `Batalkan ${b.siapa.toLowerCase()} sebesar ${fmt(b.nominal)}? Uangnya kembali dihitung di laci kasir dan keluar dari kas besar.${b.saatTutup ? '\n\nSetoran ini dibuat saat tutup shift. Rekap shift yang sudah ditutup tidak berubah.' : ''}`;
-    const alasan = window.prompt(peringatan + '\n\nTulis alasan koreksi (mis. dobel atau salah catat):', '');
+    const alasan = await mintaTeks({ judul: 'Batalkan catatan ini?', isi: peringatan, label: 'Alasan koreksi (mis. dobel atau salah catat)', wajib: 'Alasan koreksi wajib diisi.', tombol: 'Batalkan catatan', bahaya: true });
     if (alasan === null) return;
     if (!alasan.trim()) { alert('Alasan koreksi wajib diisi.'); return; }
     try {
@@ -140,12 +141,12 @@ export default function KoreksiKeuanganSection() {
     }
   };
 
-  const ubahKurir = (b: Butir) => {
-    const baru = window.prompt(`Nominal baru untuk ${b.siapa} (sekarang ${fmt(b.nominal)}):`, String(b.nominal));
+  const ubahKurir = async (b: Butir) => {
+    const baru = await mintaTeks({ judul: 'Ubah nominal setoran', isi: `${b.siapa}, sekarang ${fmt(b.nominal)}.`, label: 'Nominal baru (Rp)', awal: String(b.nominal), angka: true, wajib: 'Isi nominal barunya dulu.', tombol: 'Lanjut' });
     if (baru === null) return;
     const n = Number(baru.replace(/[^0-9]/g, ''));
     if (!(n > 0)) { alert('Isi nominal baru yang lebih besar dari Rp 0. Untuk membatalkan, pakai tombol Batalkan.'); return; }
-    const alasan = window.prompt('Tulis alasan koreksi:', '');
+    const alasan = await mintaTeks({ judul: `Ubah menjadi ${fmt(n)}`, label: 'Alasan koreksi', wajib: 'Alasan koreksi wajib diisi.', tombol: 'Simpan koreksi' });
     if (alasan === null) return;
     if (!alasan.trim()) { alert('Alasan koreksi wajib diisi.'); return; }
     try {
@@ -160,7 +161,7 @@ export default function KoreksiKeuanganSection() {
 
   return (
     <section aria-labelledby="judul-koreksi" style={{ marginBottom: '24px' }}>
-      <h2 id="judul-koreksi" style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <h2 id="judul-koreksi" style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
         <Wrench size={18} aria-hidden="true" /> Koreksi setoran dan pengeluaran (dobel atau salah catat)
       </h2>
       <div className="glass-card" style={{ padding: '14px' }}>
@@ -181,11 +182,11 @@ export default function KoreksiKeuanganSection() {
               ))}
             </div>
             <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '12px' }}>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                 Dari tanggal
                 <input type="date" className="form-input" value={dari} max={sampai || undefined} onChange={(e) => { setDari(e.target.value); setTampil(PER_HALAMAN); }} style={{ minHeight: '44px' }} />
               </label>
-              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
                 Sampai tanggal
                 <input type="date" className="form-input" value={sampai} min={dari || undefined} onChange={(e) => { setSampai(e.target.value); setTampil(PER_HALAMAN); }} style={{ minHeight: '44px' }} />
               </label>
@@ -194,7 +195,7 @@ export default function KoreksiKeuanganSection() {
               )}
             </div>
             {daftar.length === 0 ? (
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: 0 }}>Tidak ada catatan pada rentang {teksRentang}.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>Tidak ada catatan pada rentang {teksRentang}.</p>
             ) : (
               <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {daftar.map(b => (
@@ -203,10 +204,10 @@ export default function KoreksiKeuanganSection() {
                       <strong>{b.siapa}</strong>
                       <strong>{fmt(b.nominal)}</strong>
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{waktu(b.waktu)}{b.saatTutup ? ' - saat tutup shift' : ''}{b.catatan && !b.saatTutup ? ` - ${b.catatan}` : ''}</div>
-                    {b.dobel && <div role="status" style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--c-red)', marginTop: '2px' }}>Kemungkinan dobel: ada catatan lain dengan orang, jumlah, dan hari yang sama.</div>}
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{waktu(b.waktu)}{b.saatTutup ? ' - saat tutup shift' : ''}{b.catatan && !b.saatTutup ? ` - ${b.catatan}` : ''}</div>
+                    {b.dobel && <div role="status" style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--c-red)', marginTop: '2px' }}>Kemungkinan dobel: ada catatan lain dengan orang, jumlah, dan hari yang sama.</div>}
                     {b.terkunci ? (
-                      <div style={{ fontSize: '0.78rem', color: 'var(--c-amber)', marginTop: '6px' }}>{b.terkunci}, jadi tidak bisa dibatalkan di sini.</div>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--c-amber)', marginTop: '6px' }}>{b.terkunci}, jadi tidak bisa dibatalkan di sini.</div>
                     ) : (
                       <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
                         <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)' }} onClick={() => batalkan(b)}>Batalkan</button>

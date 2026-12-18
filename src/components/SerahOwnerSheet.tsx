@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi } from '@/lib/dialog';
 import React, { useEffect, useRef, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { X, HandCoins, Undo2 } from 'lucide-react';
@@ -43,7 +44,7 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
     .filter(s => s.jenis === 'serah_kasir' && (!shift || s.shift_id === shift.id || (s.saat_tutup && s.dibawa_ke_shift_baru && s.status === 'menunggu')))
     .slice(0, 6);
 
-  const handleSerah = (abaikanSerupa = false) => {
+  const handleSerah = async (abaikanSerupa = false) => {
     if (kunciSimpan.current) return;
     kunciSimpan.current = true;
     setTimeout(() => { kunciSimpan.current = false; }, 2500);
@@ -56,7 +57,7 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
     } catch (err: any) {
       if (err?.kode === 'dobel_hari_ini') {
         kunciSimpan.current = false;
-        if (window.confirm('SETORAN MIRIP DOBEL?\n\n' + err.message)) handleSerah(true);
+        if (await konfirmasi({ judul: 'Setoran ini mungkin dobel', isi: err.message, tombol: 'Tetap catat' })) handleSerah(true);
         return;
       }
       alert(err.message || 'Gagal mencatat penyerahan.');
@@ -94,8 +95,8 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
         ) : (
           <>
             <div style={{ background: 'var(--inset-60)', borderRadius: '12px', padding: '12px 14px', marginBottom: '14px' }}>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>Uang di laci sekarang (perkiraan)</div>
-              <div style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--c-green)' }}>{AppStore.formatRupiah(saldoLaci)}</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Uang di laci sekarang (perkiraan)</div>
+              <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--c-green)' }}>{AppStore.formatRupiah(saldoLaci)}</div>
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
@@ -125,7 +126,7 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
 
         <h3 style={{ fontSize: '1rem', fontWeight: 700, margin: '22px 0 8px' }}>Penyerahan shift ini</h3>
         {riwayat.length === 0 ? (
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Belum ada penyerahan.</p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Belum ada penyerahan.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {riwayat.map(s => {
@@ -134,14 +135,14 @@ export default function SerahOwnerSheet({ isOpen, onClose }: SerahOwnerSheetProp
                 <div key={s.id} style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '10px 12px', opacity: s.status === 'dibatalkan' ? 0.6 : 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
                     <strong style={{ textDecoration: s.status === 'dibatalkan' ? 'line-through' : 'none' }}>{AppStore.formatRupiah(s.nominal)}</strong>
-                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: st.warna }}>{st.teks}</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: st.warna }}>{st.teks}</span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                     {new Date(s.waktu).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
                     {s.catatan ? ` - ${s.catatan}` : ''}
                   </div>
                   {s.saat_tutup && s.dibawa_ke_shift_baru && s.status === 'menunggu' && (
-                    <div style={{ fontSize: '0.78rem', color: 'var(--c-amber)', marginTop: '2px' }}>Dari tutup shift sebelumnya. Uangnya masih Anda pegang dan ikut saldo awal shift ini.</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--c-amber)', marginTop: '2px' }}>Dari tutup shift sebelumnya. Uangnya masih Anda pegang dan ikut saldo awal shift ini.</div>
                   )}
                   {s.status === 'menunggu' && (
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleBatal(s.id)} style={{ marginTop: '8px' }}>

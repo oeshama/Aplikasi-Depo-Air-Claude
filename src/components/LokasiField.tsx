@@ -84,7 +84,7 @@ export default function LokasiField({ lat, lng, onChange, onTautan, depoLat, dep
       </div>
 
       <div>
-        <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginBottom: '6px' }}>
+        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '6px' }}>
           Atau ketuk peta / geser pin merah ke lokasi yang tepat.
         </div>
         <LokasiPicker

@@ -45,7 +45,7 @@ export default function ZonaSelect({ value, onChange, id = 'zona-pelanggan', waj
           </option>
         ))}
       </select>
-      <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+      <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
         {current
           ? `${current.keterangan}. Ongkir terisi otomatis saat pelanggan ini memesan antar.`
           : wajib

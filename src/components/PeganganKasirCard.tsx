@@ -42,7 +42,7 @@ export default function PeganganKasirCard() {
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
             <strong>Owner memberi {fmt(x.nominal)}</strong>
           </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{x.tujuan ? `Untuk: ${x.tujuan}. ` : ''}Pastikan uangnya sudah Anda terima, lalu tekan Terima.</div>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{x.tujuan ? `Untuk: ${x.tujuan}. ` : ''}Pastikan uangnya sudah Anda terima, lalu tekan Terima.</div>
           <button type="button" className="btn btn-success btn-lg" style={{ width: '100%', marginTop: '8px' }}
             onClick={() => jalankan(() => { AppStore.terimaUangPegangan(x.id); }, `${fmt(x.nominal)} uang pegangan diterima.`)}>
             <Check size={20} aria-hidden="true" /> Terima uang
@@ -53,12 +53,12 @@ export default function PeganganKasirCard() {
       {saldo > 0 && (
         <>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <span style={{ fontSize: '0.9rem' }}>Sisa uang pegangan: <strong>{fmt(saldo)}</strong></span>
+            <span style={{ fontSize: '0.95rem' }}>Sisa uang pegangan: <strong>{fmt(saldo)}</strong></span>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setKembali(saldo); setBukaKembali(v => !v); }}>
               <Undo2 size={14} aria-hidden="true" /> Kembalikan sisa
             </button>
           </div>
-          <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>Dipakai lewat Entry Pengeluaran dengan pilihan uang pegangan. Tidak masuk hitungan laci.</div>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>Dipakai lewat Entry Pengeluaran dengan pilihan uang pegangan. Tidak masuk hitungan laci.</div>
           {bukaKembali && (
             <div style={{ marginTop: '8px' }}>
               <label className="form-label" htmlFor="pgg-kembali">Uang yang dikembalikan ke owner (Rp)</label>

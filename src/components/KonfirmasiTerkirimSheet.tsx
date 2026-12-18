@@ -95,7 +95,7 @@ export default function KonfirmasiTerkirimSheet({ pesanan, kurirOptions, default
 
         <div style={{ background: 'var(--inset-60)', borderRadius: '12px', padding: '12px 14px', marginBottom: '14px' }}>
           <div style={{ fontWeight: 700 }}>{pesanan.nama_pelanggan}</div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{pesanan.no_nota}</div>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{pesanan.no_nota}</div>
           <div style={{ marginTop: '6px', fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)' }}>
             {AppStore.formatRupiah(total)}
           </div>
@@ -171,7 +171,7 @@ export default function KonfirmasiTerkirimSheet({ pesanan, kurirOptions, default
             )}
           </>
         ) : (
-          <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             Pesanan ini sudah tercatat pembayarannya, jadi tidak ada uang yang perlu dicatat. Cukup tandai sudah terkirim.
           </p>
         )}

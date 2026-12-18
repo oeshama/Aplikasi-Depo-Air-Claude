@@ -45,7 +45,7 @@ export default function ReceiptModal({ pesanan, onClose }: ReceiptModalProps) {
   };
 
   return (
-    <div style={{
+    <div data-lapis style={{
       position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
       backgroundColor: 'rgba(0, 0, 0, 0.75)', backdropFilter: 'blur(8px)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px', overflowY: 'auto'
@@ -98,7 +98,7 @@ export default function ReceiptModal({ pesanan, onClose }: ReceiptModalProps) {
               ))}
               {pesanan.total_ongkir > 0 && (
                 <tr>
-                  <td style={{ padding: '2px 0' }}>Ongkir Delivery</td>
+                  <td style={{ padding: '2px 0' }}>Ongkir antar</td>
                   <td style={{ textAlign: 'right', padding: '2px 0' }}>{AppStore.formatRupiah(pesanan.total_ongkir)}</td>
                 </tr>
               )}

@@ -238,10 +238,10 @@ export default function BukaShiftModal({ isOpen, onShiftOpened, onClose, onSubmi
             {openedShiftResult ? <CheckCircle2 size={26} color="#ffffff" /> : <ShieldCheck size={26} color="#ffffff" />}
           </div>
           <div>
-            <h3 id="judul-buka-shift" style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+            <h3 id="judul-buka-shift" style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
               {openedShiftResult ? 'SHIFT KASIR BERHASIL DIBUKA!' : 'ENTRI BUKA SHIFT KASIR'}
             </h3>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '2px 0 0 0' }}>
               {openedShiftResult ? 'Struk Bukti Pembukaan Shift Transaksi' : 'Pilih User / Karyawan, Password, Kas Awal & Meteran Awal'}
             </p>
           </div>
@@ -275,7 +275,7 @@ export default function BukaShiftModal({ isOpen, onShiftOpened, onClose, onSubmi
             {/* Info Alert */}
             <div style={{
               padding: '12px 16px', background: 'rgba(56, 189, 248, 0.1)', border: '1px solid rgba(56, 189, 248, 0.3)',
-              borderRadius: '12px', color: 'var(--c-sky)', fontSize: '0.82rem', marginBottom: '18px', display: 'flex', gap: '8px'
+              borderRadius: '12px', color: 'var(--c-sky)', fontSize: '0.85rem', marginBottom: '18px', display: 'flex', gap: '8px'
             }}>
               <Lock size={18} style={{ flexShrink: 0, marginTop: '2px' }} />
               <div>
@@ -382,7 +382,7 @@ export default function BukaShiftModal({ isOpen, onShiftOpened, onClose, onSubmi
               BUKA SHIFT KASIR &amp; CEK STRUK
             </button>
             {onClose && (
-              <p style={{ marginTop: '12px', fontSize: '0.82rem', color: 'var(--text-muted)', textAlign: 'center' }}>
+              <p style={{ marginTop: '12px', fontSize: '0.85rem', color: 'var(--text-muted)', textAlign: 'center' }}>
                 Belum siap? Tutup dulu dengan tombol X. Shift wajib dibuka sebelum menerima pembayaran.
               </p>
             )}

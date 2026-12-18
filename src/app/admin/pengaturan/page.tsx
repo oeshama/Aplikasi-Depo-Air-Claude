@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi, mintaTeks } from '@/lib/dialog';
 import React, { useState, useEffect } from 'react';
 import DataBackupBersihPanel from '@/components/DataBackupBersihPanel';
 import { PengaturanDepo, KomponenServis, Karyawan, UserApp, GalonPinjamanPelanggan, Kontak } from '@/lib/types';
@@ -350,8 +351,8 @@ export default function AdminPengaturanPage() {
     setShowKaryawanModal(false);
   };
 
-  const handleDeleteKaryawan = (id: string, nama: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus data karyawan "${nama}"?`)) {
+  const handleDeleteKaryawan = async (id: string, nama: string) => {
+    if (await konfirmasi({ judul: `Hapus karyawan ${nama}?`, isi: 'Data karyawan ini dihapus dari daftar. Catatan gaji dan penjualannya yang lama tetap ada.', tombol: 'Hapus', bahaya: true })) {
       const updatedList = (pengaturan.karyawan_list || []).filter(k => k.id !== id);
       const updatedPengaturan = { ...pengaturan, karyawan_list: updatedList };
       setPengaturan(updatedPengaturan);
@@ -360,13 +361,13 @@ export default function AdminPengaturanPage() {
   };
 
   // Ubah nama/jabatan penerima pengeluaran (bukan karyawan)
-  const ubahPenerima = (id: string) => {
+  const ubahPenerima = async (id: string) => {
     const k = (pengaturan.karyawan_list || []).find(x => x.id === id);
     if (!k) return;
-    const nama = window.prompt('Nama penerima:', k.nama);
+    const nama = await mintaTeks({ judul: 'Ubah nama penerima', label: 'Nama penerima', awal: k.nama, wajib: 'Nama tidak boleh kosong.', tombol: 'Lanjut' });
     if (nama === null) return;
     if (!nama.trim()) { alert('Nama tidak boleh kosong.'); return; }
-    const jabatan = window.prompt('Keterangan (mis. Rumah, Pribadi, Vendor):', k.jabatan);
+    const jabatan = await mintaTeks({ judul: `Keterangan untuk ${nama.trim()}`, label: 'Keterangan (mis. Rumah, Pribadi, Vendor)', awal: k.jabatan, tombol: 'Simpan' });
     if (jabatan === null) return;
     const updatedList = (pengaturan.karyawan_list || []).map(x => x.id === id ? { ...x, nama: nama.trim(), jabatan: jabatan.trim() || 'Penerima / Pihak Ketiga' } : x);
     const updatedPengaturan = { ...pengaturan, karyawan_list: updatedList };
@@ -450,8 +451,8 @@ export default function AdminPengaturanPage() {
     AppStore.saveKontak(updatedKontak);
   };
 
-  const handleClearAllPinjaman = () => {
-    if (confirm('Apakah Anda yakin ingin mengosongkan SELURUH nama pelanggan yang meminjam galon menjadi Rp 0 / Kosong?')) {
+  const handleClearAllPinjaman = async () => {
+    if (await konfirmasi({ judul: 'Kosongkan semua pinjaman galon?', isi: 'Seluruh nama pelanggan yang meminjam galon dihapus dari daftar ini.', tombol: 'Kosongkan', bahaya: true })) {
       setPinjamanListState([]);
       const updatedPengaturan = { ...pengaturan, galon_pinjaman_pelanggan: [] };
       setPengaturan(updatedPengaturan);
@@ -519,11 +520,13 @@ export default function AdminPengaturanPage() {
     const modeFoto = { wajib: 'wajib', opsional: 'boleh dilewati', nonaktif: 'mati' }[pengaturan.foto_meter_mode || 'opsional'];
     switch (id) {
       case 'toko': return namaCetak(pengaturan);
+      case 'akun': return 'Akun masuk untuk owner, admin, kasir, dan kurir';
+      case 'pesan_online': return pengaturan.pesan_online_aktif ? 'Dibuka untuk pelanggan' : 'Ditutup';
       case 'karyawan': return `${(pengaturan.karyawan_list || []).filter(k => !AppStore.penerimaSaja(k)).length} karyawan`;
       case 'printer': return `${pengaturan.printer_metode === 'rawbt' ? 'RawBT' : 'Dialog browser'}, ${pengaturan.printer_lebar_mm || 58} mm`;
       case 'target': return `Harian ${AppStore.formatRupiah(ambilTarget(pengaturan, 'omzet', 'harian'))}`;
       case 'operasional': return `Foto meteran ${modeFoto}, ${(pengaturan.komponen_servis_list || []).length} komponen mesin`;
-      default: return 'Reset data dan pemulihan';
+      case 'data': return 'Cadangan, hapus data, dan pemulihan';
     }
   };
   const judulKategori = KATEGORI.find(k => k.id === kategori)?.judul || '';
@@ -537,8 +540,8 @@ export default function AdminPengaturanPage() {
       <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <Settings size={26} color="#0284c7" /> Pengaturan Depo, Karyawan & Notifikasi Servis
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+              <Settings size={26} color="#0284c7" aria-hidden="true" /> Pengaturan Toko
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '4px' }}>
               Kelola data karyawan & gaji, identitas toko, batas notifikasi air baku, dan komponen pemeliharaan mesin.
@@ -622,7 +625,7 @@ export default function AdminPengaturanPage() {
       <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-green-strong)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Users size={22} color="#10b981" /> Data Karyawan & Ketentuan Komponen Gaji
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -652,7 +655,7 @@ export default function AdminPengaturanPage() {
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px' }}>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', flexDirection: 'column', gap: '4px', marginTop: '10px' }}>
                     <div><Phone size={13} style={{ display: 'inline', marginRight: '4px' }} /> {kary.no_hp || '-'}</div>
                     <div><Calendar size={13} style={{ display: 'inline', marginRight: '4px' }} /> Masuk: {kary.tanggal_masuk || '-'}</div>
                     {!AUTH_AKTIF && <div><KeyRound size={13} style={{ display: 'inline', marginRight: '4px', color: 'var(--c-amber-strong)' }} /> Password: <strong style={{ color: 'var(--c-amber-strong)' }}>{kary.password || '123456'}</strong></div>}
@@ -660,15 +663,15 @@ export default function AdminPengaturanPage() {
 
                   {/* Salary Breakdown Box */}
                   <div style={{ background: 'var(--inset-70)', padding: '12px', borderRadius: '10px', marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                       <span style={{ color: 'var(--text-muted)' }}>Gaji Basic:</span>
                       <strong style={{ color: 'var(--c-green)' }}>{AppStore.formatRupiah(kary.gaji_basic)}</strong>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                       <span style={{ color: 'var(--text-muted)' }}>Uang Makan:</span>
                       <strong style={{ color: 'var(--c-sky)' }}>{AppStore.formatRupiah(kary.uang_makan_per_hari)}/hari</strong>
                     </div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.8rem' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem' }}>
                       <span style={{ color: 'var(--text-muted)' }}>Jatuh Tempo Gaji:</span>
                       <strong style={{ color: 'var(--c-amber)' }}>Tgl {kary.tanggal_jatuh_tempo_gaji || 25} / bulan</strong>
                     </div>
@@ -682,8 +685,8 @@ export default function AdminPengaturanPage() {
                   </button>
 
                   <div style={{ display: 'flex', gap: '6px' }}>
-                    <button onClick={() => openEditKaryawanModal(kary)} className="btn btn-secondary btn-sm" title="Edit Karyawan">
-                      <Edit3 size={14} /> Edit
+                    <button onClick={() => openEditKaryawanModal(kary)} className="btn btn-secondary btn-sm" title="Ubah data karyawan">
+                      <Edit3 size={14} aria-hidden="true" /> Ubah
                     </button>
                     <button onClick={() => handleDeleteKaryawan(kary.id, kary.nama)} className="btn btn-danger btn-sm" title="Hapus Karyawan">
                       <Trash2 size={14} />
@@ -702,7 +705,7 @@ export default function AdminPengaturanPage() {
           return (
             <div style={{ marginTop: '24px' }}>
               <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 4px' }}>Penerima pengeluaran (bukan karyawan)</h4>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
                 Orang di luar karyawan yang dipilih sebagai penerima di menu pengeluaran kasir. Mereka tidak punya akun login dan tidak dihitung sebagai karyawan atau staf.
               </p>
               <ul style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -731,7 +734,7 @@ export default function AdminPengaturanPage() {
       <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-sky)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Package size={22} color="#38bdf8" /> Stok Opname Depo & Koreksi Stok Aset
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -750,7 +753,7 @@ export default function AdminPengaturanPage() {
                 Koreksi Stok Opname (Owner Only)
               </button>
             ) : (
-              <span className="badge badge-warning" style={{ padding: '8px 12px', fontSize: '0.8rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
+              <span className="badge badge-warning" style={{ padding: '8px 12px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '6px' }}>
                 Hanya Owner yang dapat mengkoreksi Stok Opname
               </span>
             )}
@@ -762,7 +765,7 @@ export default function AdminPengaturanPage() {
           
           <div style={{ background: 'var(--inset-70)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>TOTAL GALON MILIK DEPO</span>
-            <h4 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
               {pengaturan.stok_galon_milik_depo ?? 500} Galon
             </h4>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Aset fisik galon total</span>
@@ -770,7 +773,7 @@ export default function AdminPengaturanPage() {
 
           <div style={{ background: 'var(--inset-70)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>GALON DI LOKASI DEPO</span>
-            <h4 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
               {pengaturan.stok_galon_di_depo ?? 360} Galon
             </h4>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Stok ready / siap isi & antar</span>
@@ -778,7 +781,7 @@ export default function AdminPengaturanPage() {
 
           <div style={{ background: 'var(--inset-70)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>DIPINJAM PELANGGAN</span>
-            <h4 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
               {(pengaturan.galon_pinjaman_pelanggan || []).reduce((acc, p) => acc + p.jumlah_galon, 0)} Galon
             </h4>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Dari {(pengaturan.galon_pinjaman_pelanggan || []).length} pelanggan / reseller</span>
@@ -786,7 +789,7 @@ export default function AdminPengaturanPage() {
 
           <div style={{ background: 'var(--inset-70)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>GALON RUSAK / AFKIR</span>
-            <h4 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
               {pengaturan.stok_galon_rusak ?? 15} Galon
             </h4>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Pecah / tidak terpakai</span>
@@ -800,7 +803,7 @@ export default function AdminPengaturanPage() {
           {/* Card: Rekap Galon Dipinjam Pelanggan */}
           <div style={{ background: 'var(--inset-60)', padding: '18px', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h4 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Users size={18} color="#fbbf24" /> Daftar Dipinjam Pelanggan Siapa Aja
               </h4>
               {(pengaturan.galon_pinjaman_pelanggan || []).length > 0 && (
@@ -808,7 +811,7 @@ export default function AdminPengaturanPage() {
                   type="button" 
                   onClick={handleClearAllPinjaman}
                   className="btn btn-danger btn-sm"
-                  style={{ fontSize: '0.72rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                  style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                   title="Kosongkan seluruh nama pelanggan peminjam galon"
                 >
                   <Trash2 size={12} /> Kosongkan Semua
@@ -817,13 +820,13 @@ export default function AdminPengaturanPage() {
             </div>
             
             {(pengaturan.galon_pinjaman_pelanggan || []).length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>Belum ada galon dipinjamkan.</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>Belum ada galon dipinjamkan.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {(pengaturan.galon_pinjaman_pelanggan || []).map((item, idx) => (
                   <div key={item.id || idx} style={{ background: 'rgba(2, 132, 199, 0.08)', padding: '10px 14px', borderRadius: '10px', border: '1px solid rgba(56, 189, 248, 0.2)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <div>
-                      <strong style={{ fontSize: '0.88rem', color: 'var(--text-main)' }}>{item.nama_pelanggan}</strong>
+                      <strong style={{ fontSize: '0.85rem', color: 'var(--text-main)' }}>{item.nama_pelanggan}</strong>
                       <p style={{ fontSize: '0.75rem', color: 'var(--text-2)', marginTop: '2px' }}>{item.catatan || 'Dipinjamkan'}</p>
                     </div>
                     <span className="badge badge-warning" style={{ fontSize: '0.85rem', fontWeight: 800 }}>
@@ -840,19 +843,19 @@ export default function AdminPengaturanPage() {
             
             {/* Meteran Air Awal Box */}
             <div style={{ background: 'var(--inset-60)', padding: '18px', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>
-              <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h4 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Gauge size={18} color="#38bdf8" /> Meteran Air Awal (Flowmeter Baseline)
               </h4>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '8px' }}>
                 <div>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Angka Awal / Baseline:</span>
-                  <h5 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-sky)' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Angka Awal / Baseline:</span>
+                  <h5 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)' }}>
                     {(pengaturan.meteran_air_awal_liter ?? 125000).toLocaleString('id-ID')} Liter
                   </h5>
                 </div>
                 <div style={{ textAlign: 'right' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Konversi M³:</span>
-                  <h5 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-green)' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Konversi M³:</span>
+                  <h5 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)' }}>
                     {((pengaturan.meteran_air_awal_liter ?? 125000) / 1000).toFixed(1)} M³
                   </h5>
                 </div>
@@ -861,16 +864,16 @@ export default function AdminPengaturanPage() {
 
             {/* Stok Komponen Mesin Box */}
             <div style={{ background: 'var(--inset-60)', padding: '18px', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>
-              <h4 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h4 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wrench size={18} color="#f59e0b" /> Stok Komponen Mesin & Sparepart Cadangan
               </h4>
 
               {(pengaturan.komponen_servis_list || []).length === 0 ? (
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', fontStyle: 'italic' }}>Belum ada komponen mesin tercatat.</p>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic' }}>Belum ada komponen mesin tercatat.</p>
               ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                   {(pengaturan.komponen_servis_list || []).map((komp) => (
-                    <div key={komp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.83rem', borderBottom: '1px dashed var(--w-10)', paddingBottom: '6px' }}>
+                    <div key={komp.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.85rem', borderBottom: '1px dashed var(--w-10)', paddingBottom: '6px' }}>
                       <span style={{ color: 'var(--text-2)' }}>{komp.nama_komponen}</span>
                       <strong style={{ color: (komp.stok_komponen ?? 0) <= 2 ? 'var(--c-red)' : 'var(--c-green)' }}>
                         {komp.stok_komponen ?? 0} Pcs Cadangan
@@ -896,7 +899,7 @@ export default function AdminPengaturanPage() {
         <>
         {/* SECTION 2: Logo & Nama Toko */}
         <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <ImageIcon size={22} color="#0284c7" /> Logo & Nama Resmi Depo/Toko
           </h3>
 
@@ -932,7 +935,7 @@ export default function AdminPengaturanPage() {
                   </button>
                 )}
               </div>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>PNG, JPG, WEBP (Max 3MB)</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>PNG, JPG, WEBP (Max 3MB)</span>
             </div>
 
             {/* Nama & Tagline Form */}
@@ -964,14 +967,14 @@ export default function AdminPengaturanPage() {
               {!AUTH_AKTIF && (
 <div className="form-group">
                 <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                  <KeyRound size={15} color="#f59e0b" /> Password Login Owner (Default: 123456)
+                  <KeyRound size={15} color="#f59e0b" /> Password Login Owner (bawaan: 123456)
                 </label>
                 <input 
                   type="text" 
                   className="form-input" 
                   value={pengaturan.password_owner || '123456'} 
                   onChange={(e) => setPengaturan(prev => ({ ...prev, password_owner: e.target.value }))}
-                  placeholder="Password akun Owner (default: 123456)"
+                  placeholder="Password akun Owner (bawaan: 123456)"
                   required 
                 />
               </div>
@@ -999,7 +1002,7 @@ export default function AdminPengaturanPage() {
         <>
         {/* SECTION Target Penjualan Harian & Periode */}
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-green-strong)' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Target size={22} color="#10b981" /> Target Penjualan Harian & Periode
           </h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '16px' }}>
@@ -1026,7 +1029,7 @@ export default function AdminPengaturanPage() {
                 </div>
               </div>
             ))}
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: 0 }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
               Volume liter dihitung dari semua produk (botol, jerigen, galon) sesuai isi tiap wadah. Kalau belum diisi, targetnya otomatis target galon dikali {LITER_PER_GALON} liter. Isi 0 untuk tidak memakai target.
             </p>
           </div>
@@ -1039,7 +1042,7 @@ export default function AdminPengaturanPage() {
         <>
         {/* SECTION Foto Meteran Air Depo */}
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-sky)' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Camera size={22} color="#38bdf8" /> Foto Meteran Air Depo
           </h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '14px' }}>
@@ -1063,7 +1066,7 @@ export default function AdminPengaturanPage() {
               </button>
             ))}
           </div>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.8rem', marginTop: '10px' }}>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '10px' }}>
             {(pengaturan.foto_meter_mode || 'opsional') === 'wajib' && 'Kasir tidak bisa membuka atau menutup shift sebelum memfoto meteran.'}
             {(pengaturan.foto_meter_mode || 'opsional') === 'opsional' && 'Kolom foto tampil, tapi kasir boleh melewatinya.'}
             {(pengaturan.foto_meter_mode || 'opsional') === 'nonaktif' && 'Kolom foto tidak tampil di buka dan tutup shift.'}
@@ -1078,7 +1081,7 @@ export default function AdminPengaturanPage() {
 
       {tampil('pesan_online') && (
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-green)' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Globe size={22} aria-hidden="true" /> Pesanan online lewat tautan
           </h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '14px' }}>
@@ -1107,7 +1110,7 @@ export default function AdminPengaturanPage() {
               placeholder="0812 3456 7890"
               aria-describedby="wa-business-info"
             />
-            <div id="wa-business-info" style={{ fontSize: '0.8rem', marginTop: '4px', color: pengaturan.wa_business && !normalisasiHp(pengaturan.wa_business) ? 'var(--c-red)' : 'var(--text-muted)' }}>
+            <div id="wa-business-info" style={{ fontSize: '0.85rem', marginTop: '4px', color: pengaturan.wa_business && !normalisasiHp(pengaturan.wa_business) ? 'var(--c-red)' : 'var(--text-muted)' }}>
               {pengaturan.wa_business
                 ? (normalisasiHp(pengaturan.wa_business) ? `Dipakai sebagai +${normalisasiHp(pengaturan.wa_business)}. Tombol WhatsApp di halaman pesan membuka chat ke nomor ini.` : 'Nomor belum benar. Contoh: 0812 3456 7890.')
                 : 'Nomor ini dipakai untuk tombol "Kabari lewat WhatsApp" milik pelanggan. Wajib diisi sebelum diaktifkan.'}
@@ -1122,7 +1125,7 @@ export default function AdminPengaturanPage() {
                 {tautanDisalin ? 'Tersalin' : 'Salin'}
               </button>
             </div>
-            <div style={{ fontSize: '0.8rem', marginTop: '4px', color: 'var(--text-muted)' }}>
+            <div style={{ fontSize: '0.85rem', marginTop: '4px', color: 'var(--text-muted)' }}>
               Simpan pengaturan dulu supaya saklar dan nomor di atas berlaku untuk pelanggan.
             </div>
           </div>
@@ -1130,7 +1133,7 @@ export default function AdminPengaturanPage() {
           {qrPesan && (
             <div style={{ textAlign: 'center' }}>
               <img src={qrPesan} alt={`Kode QR tautan pesan: ${tautanPesan}`} width={180} height={180} style={{ background: '#fff', padding: 8, borderRadius: 12 }} />
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: 4 }}>Cetak kode QR ini untuk stiker galon atau dinding depo.</div>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: 4 }}>Cetak kode QR ini untuk stiker galon atau dinding depo.</div>
             </div>
           )}
         </div>
@@ -1140,7 +1143,7 @@ export default function AdminPengaturanPage() {
         <>
         {/* SECTION Printer Struk */}
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-primary)' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Printer size={22} color="#38bdf8" /> Printer Struk
           </h3>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginBottom: '14px' }}>
@@ -1192,7 +1195,7 @@ export default function AdminPengaturanPage() {
               />
               <span>
                 <strong style={{ display: 'block' }}>Cetak otomatis setelah bayar</strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Struk langsung dikirim ke printer begitu transaksi diproses.</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Struk langsung dikirim ke printer begitu transaksi diproses.</span>
               </span>
             </label>
           )}
@@ -1207,7 +1210,7 @@ export default function AdminPengaturanPage() {
               />
               <span>
                 <strong style={{ display: 'block' }}>Buka laci kas saat bayar tunai</strong>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Aktifkan hanya bila laci kas sudah dicolok ke printer (port RJ11/RJ12). Belum diuji dengan laci.</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Aktifkan hanya bila laci kas sudah dicolok ke printer (port RJ11/RJ12). Belum diuji dengan laci.</span>
               </span>
             </label>
           )}
@@ -1218,14 +1221,14 @@ export default function AdminPengaturanPage() {
 
           <details style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '0 12px' }}>
             <summary style={{ cursor: 'pointer', fontWeight: 600, minHeight: '48px', display: 'flex', alignItems: 'center' }}>Cara memasang printer Bluetooth (Android)</summary>
-            <ol style={{ margin: '0 0 12px', paddingLeft: '20px', fontSize: '0.88rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+            <ol style={{ margin: '0 0 12px', paddingLeft: '20px', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: '6px' }}>
               <li>Nyalakan printer, lalu di Pengaturan HP buka Bluetooth dan sambungkan (pairing) printernya. Kodenya biasanya 0000 atau 1234.</li>
               <li>Pasang aplikasi <strong>RawBT</strong> dari Play Store (gratis).</li>
               <li>Buka RawBT, pilih printer yang tadi disambungkan, dan atur lebar kertas 58 mm di dalam RawBT.</li>
               <li>Di sini pilih <strong>Aplikasi RawBT</strong>, tekan Simpan pengaturan di bagian bawah layar, lalu tekan <strong>Uji cetak</strong>. Pertama kali, Android bisa bertanya aplikasi mana yang dipakai: pilih RawBT.</li>
               <li>Kalau uji cetak rapi, coba satu transaksi. Struk keluar dari tombol Cetak Thermal di struk, atau otomatis bila pilihan di atas diaktifkan.</li>
             </ol>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
               Pengaturan ini berlaku untuk struk penjualan, struk buka/tutup shift, bukti kas pengeluaran, dan rekap shift ringkas.
             </p>
           </details>
@@ -1240,11 +1243,11 @@ export default function AdminPengaturanPage() {
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-red-strong)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Bell size={22} color="#ef4444" /> Pengaturan Notifikasi & Alarm Keterlambatan Pengiriman
               </h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
-                Atur status aktif alarm pengingat, batas menit keterlambatan pengiriman, durasi snooze, dan mode suara alarm.
+                Atur status aktif alarm pengingat, batas menit keterlambatan pengiriman, lama tunda, dan suara alarm.
               </p>
             </div>
             <span className={`badge ${pengaturan.notifikasi_alarm_aktif !== false ? 'badge-danger' : 'badge-secondary'}`}>
@@ -1258,7 +1261,7 @@ export default function AdminPengaturanPage() {
             <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <label className="form-label" style={{ fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Master Alarm Pengiriman</span>
+                  <span>Alarm pengiriman</span>
                   <input 
                     type="checkbox" 
                     checked={pengaturan.notifikasi_alarm_aktif !== false} 
@@ -1266,7 +1269,7 @@ export default function AdminPengaturanPage() {
                     style={{ width: '20px', height: '20px', cursor: 'pointer' }}
                   />
                 </label>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-2)', marginTop: '6px' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-2)', marginTop: '6px' }}>
                   {pengaturan.notifikasi_alarm_aktif !== false 
                     ? 'Alarm pengingat pengiriman aktif dan berbunyi jika ada pesanan terlambat.' 
                     : 'Alarm suara pengiriman dimatikan sepenuhnya (Silent/Off).'}
@@ -1287,7 +1290,7 @@ export default function AdminPengaturanPage() {
                   <option value="beep_suara">Audio Beep Synthesizer (Aktif Suara Siren)</option>
                   <option value="silent">Notifikasi Visual Saja (Silent / Tanpa Suara)</option>
                 </select>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-2)', marginTop: '6px' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-2)', marginTop: '6px' }}>
                   Pilih apakah alarm membunyikan audio sirine atau hanya tanda merah visual.
                 </p>
               </div>
@@ -1325,7 +1328,7 @@ export default function AdminPengaturanPage() {
                 />
                 <span>
                   <strong style={{ color: 'var(--text-main)' }}>Koreksi manual untuk pesanan yang dibatalkan</strong>
-                  <span style={{ display: 'block', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+                  <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                     Mati (bawaan): saat owner membatalkan pesanan, uang tunai, setoran kurir, dan rekening dikoreksi otomatis.
                     Aktif: uangnya tidak berubah otomatis, dan owner mencatat koreksi kasnya sendiri lewat tombol "Koreksi manual" di Riwayat Transaksi.
                   </span>
@@ -1352,7 +1355,7 @@ export default function AdminPengaturanPage() {
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Menit</span>
                 </div>
                 <p style={{ fontSize: '0.75rem', color: 'var(--c-amber)', marginTop: '6px' }}>
-                  Default: 90 Menit (1.5 Jam). Pesanan pending &gt;= durasi ini akan memicu alarm.
+                  Bawaan: 90 menit. Pesanan yang menunggu selama ini atau lebih membunyikan alarm.
                 </p>
               </div>
             </div>
@@ -1361,7 +1364,7 @@ export default function AdminPengaturanPage() {
             <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <label className="form-label" style={{ fontWeight: 700, color: 'var(--text-main)' }}>
-                  Durasi Snooze / Tunda Alarm (Menit)
+                  Lama tunda alarm (menit)
                 </label>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'center', marginTop: '4px' }}>
                   <input 
@@ -1376,7 +1379,7 @@ export default function AdminPengaturanPage() {
                   <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Menit</span>
                 </div>
                 <p style={{ fontSize: '0.75rem', color: 'var(--c-sky)', marginTop: '6px' }}>
-                  Default: 15 Menit. Alarm diam sementara dan berbunyi lagi jika durasi snooze berakhir.
+                  Bawaan: 15 menit. Alarm diam sementara, lalu berbunyi lagi.
                 </p>
               </div>
             </div>
@@ -1393,7 +1396,7 @@ export default function AdminPengaturanPage() {
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-primary)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Droplets size={22} color="#0284c7" /> Batas Notifikasi Stok Air Baku Menipis
               </h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -1411,7 +1414,7 @@ export default function AdminPengaturanPage() {
             <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
               <div>
                 <label className="form-label" style={{ fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Master Notifikasi Air Baku</span>
+                  <span>Notifikasi air baku</span>
                   <input 
                     type="checkbox" 
                     checked={pengaturan.notifikasi_air_baku_aktif !== false} 
@@ -1419,7 +1422,7 @@ export default function AdminPengaturanPage() {
                     style={{ width: '20px', height: '20px', cursor: 'pointer' }}
                   />
                 </label>
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-2)', marginTop: '6px' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-2)', marginTop: '6px' }}>
                   {pengaturan.notifikasi_air_baku_aktif !== false 
                     ? 'Notifikasi & alarm peringatan stok air baku menipis aktif.' 
                     : 'Notifikasi & alarm stok air baku menipis dimatikan (Off).'}
@@ -1439,7 +1442,7 @@ export default function AdminPengaturanPage() {
                   style={{ marginTop: '4px' }}
                   required 
                 />
-                <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', marginTop: '6px', display: 'block' }}>Default: ≤ 2.000 Liter</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', marginTop: '6px', display: 'block' }}>Bawaan: 2.000 liter atau kurang</span>
               </div>
             </div>
 
@@ -1471,7 +1474,7 @@ export default function AdminPengaturanPage() {
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-amber-strong)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Wrench size={22} color="#f59e0b" /> Komponen Mesin & Jadwal Servis (Satuan Liter)
               </h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -1495,7 +1498,7 @@ export default function AdminPengaturanPage() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <span className="badge badge-warning" style={{ fontSize: '0.75rem' }}>Komponen #{idx + 1}</span>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                      <label style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
+                      <label style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'flex', alignItems: 'center', gap: '4px', cursor: 'pointer' }}>
                         <input 
                           type="checkbox" 
                           checked={komp.aktif} 
@@ -1626,7 +1629,7 @@ export default function AdminPengaturanPage() {
 
           {/* Lokasi depo: dasar peta sebaran pelanggan dan validasi zona ongkir */}
           <div style={{ background: 'var(--inset-50)', border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '16px' }}>
-            <h3 style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <MapPin size={18} color="#0369a1" aria-hidden="true" /> Lokasi Depo di Peta
             </h3>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '12px' }}>
@@ -1691,7 +1694,7 @@ export default function AdminPengaturanPage() {
         <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-red-strong)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-red-soft)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red-soft)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertTriangle size={22} color="#ef4444" /> Reset Database (Pilihan Data Kategori)
               </h3>
               <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -1721,7 +1724,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Riwayat Transaksi & Laporan</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Riwayat Transaksi & Laporan</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Hapus semua nota penjualan, riwayat POS & reset laporan omzet Laba Rugi</span>
               </div>
             </label>
@@ -1739,7 +1742,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Data Pelanggan & Reseller</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Data Pelanggan & Reseller</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Kembalikan daftar pelanggan & nol-kan seluruh catatan piutang/hutang</span>
               </div>
             </label>
@@ -1757,7 +1760,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Data Produk & Wadah</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Data Produk & Wadah</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Reset daftar produk & harga ke pengaturan standar awal</span>
               </div>
             </label>
@@ -1775,7 +1778,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Data Zona Ongkir</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Data Zona Ongkir</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Reset daftar zona pengiriman & tarif per unit ke default</span>
               </div>
             </label>
@@ -1793,7 +1796,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Counter Servis & Air Baku</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Counter Servis & Air Baku</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Reset akumulasi liter produksi komponen mesin & stok air baku</span>
               </div>
             </label>
@@ -1811,7 +1814,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Data Karyawan & Gaji</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Data Karyawan & Gaji</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Mengosongkan seluruh daftar karyawan & komponen gaji</span>
               </div>
             </label>
@@ -1829,7 +1832,7 @@ export default function AdminPengaturanPage() {
                 style={{ width: '18px', height: '18px', marginTop: '2px', accentColor: 'var(--c-red-strong)' }}
               />
               <div>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem', display: 'block' }}>Keuangan Owner</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem', display: 'block' }}>Keuangan Owner</strong>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Kas besar, rekening, buku kas, dan setoran ke owner. Penjualan dan shift tidak ikut terhapus</span>
               </div>
             </label>
@@ -1852,7 +1855,7 @@ export default function AdminPengaturanPage() {
                 />
                 <div>
                   <strong style={{ color: 'var(--c-red-strong)', fontSize: '1rem', display: 'block' }}>FACTORY RESET TOTAL (PILIH SEMUA)</strong>
-                  <span style={{ color: 'var(--c-red-soft)', fontSize: '0.8rem' }}>Bersihkan seluruh sistem & kembalikan ke kondisi awal instalasi baru</span>
+                  <span style={{ color: 'var(--c-red-soft)', fontSize: '0.85rem' }}>Bersihkan seluruh sistem & kembalikan ke kondisi awal instalasi baru</span>
                 </div>
               </div>
               <button 
@@ -1877,7 +1880,7 @@ export default function AdminPengaturanPage() {
               padding: '10px 14px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap',
               border: adaPerubahan ? '1px solid var(--c-amber)' : '1px solid var(--glass-border)', background: 'var(--surface-solid)'
             }}>
-              <span role="status" style={{ fontSize: '0.88rem', fontWeight: 600, color: adaPerubahan ? 'var(--c-amber)' : 'var(--text-muted)' }}>
+              <span role="status" style={{ fontSize: '0.85rem', fontWeight: 600, color: adaPerubahan ? 'var(--c-amber)' : 'var(--text-muted)' }}>
                 {adaPerubahan ? 'Ada perubahan yang belum disimpan' : 'Semua sudah tersimpan'}
               </span>
               <button type="submit" className="btn btn-primary" style={{ minHeight: '44px' }}>
@@ -1891,7 +1894,7 @@ export default function AdminPengaturanPage() {
 
       {/* Global Modal Form Add/Edit Karyawan (Placed outside glass-cards at page root for top-level z-index depth) */}
       {showKaryawanModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px', overflowY: 'auto'
@@ -1903,7 +1906,7 @@ export default function AdminPengaturanPage() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                {editingKaryawanId ? 'Edit Data Karyawan & Gaji' : 'Tambah Karyawan Baru'}
+                {editingKaryawanId ? 'Ubah Data Karyawan & Gaji' : 'Tambah Karyawan Baru'}
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowKaryawanModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={20} />
@@ -2024,7 +2027,7 @@ export default function AdminPengaturanPage() {
                     placeholder="25" 
                     required 
                   />
-                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>Default: Tanggal 25 setiap bulannya</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px', display: 'block' }}>Bawaan: tanggal 25 setiap bulan</span>
                 </div>
 
                 <div className="form-group" style={{ marginTop: '12px' }}>
@@ -2040,7 +2043,7 @@ export default function AdminPengaturanPage() {
                 {!AUTH_AKTIF && (
 <div className="form-group" style={{ marginTop: '12px' }}>
                   <label className="form-label" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                    <KeyRound size={15} color="#f59e0b" /> Password / PIN Login Akun (Default: 123456)
+                    <KeyRound size={15} color="#f59e0b" /> Password / PIN Login Akun (bawaan: 123456)
                   </label>
                   <input 
                     type="text" 
@@ -2070,7 +2073,7 @@ export default function AdminPengaturanPage() {
 
       {/* Global Modal Confirmation Reset Database */}
       {showResetConfirmModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '16px', overflowY: 'auto'
@@ -2096,7 +2099,7 @@ export default function AdminPengaturanPage() {
 
             <form onSubmit={handleExecuteReset} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>Kategori yang akan di-reset:</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block', marginBottom: '6px' }}>Kategori yang akan di-reset:</span>
                 <ul style={{ paddingLeft: '20px', color: 'var(--c-red-soft)', fontSize: '0.85rem', display: 'flex', flexDirection: 'column', gap: '4px' }}>
                   {resetOptions.factoryAll ? (
                     <li style={{ color: 'var(--c-red-strong)', fontWeight: 800 }}>FACTORY RESET TOTAL (Seluruh Database)</li>
@@ -2153,7 +2156,7 @@ export default function AdminPengaturanPage() {
 
       {/* Modal Koreksi Stok Opname (Owner Only) */}
       {showStokOpnameModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px', overflowY: 'auto'
@@ -2265,7 +2268,7 @@ export default function AdminPengaturanPage() {
                       type="button" 
                       onClick={handleClearAllPinjaman}
                       className="btn btn-danger btn-sm"
-                      style={{ fontSize: '0.72rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
+                      style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
                       title="Kosongkan seluruh data peminjam galon"
                     >
                       <Trash2 size={12} /> Kosongkan Semua
@@ -2275,7 +2278,7 @@ export default function AdminPengaturanPage() {
 
                 {/* Form Tambah Item Pinjaman */}
                 <div style={{ background: 'rgba(2, 132, 199, 0.1)', padding: '12px', borderRadius: '10px', marginBottom: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-sky)' }}>+ Tambah Data Pinjaman Pelanggan</span>
+                  <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--c-sky)' }}>+ Tambah Data Pinjaman Pelanggan</span>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 100px', gap: '8px' }}>
                     <select 
                       value={newPinjamKontakId} 
@@ -2285,7 +2288,7 @@ export default function AdminPengaturanPage() {
                         if (f) setNewPinjamNama(f.nama);
                       }}
                       className="form-select"
-                      style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                      style={{ padding: '6px 10px', fontSize: '0.85rem' }}
                     >
                       <option value="">-- Pilih dari Kontak / Ketik Manual --</option>
                       {kontakList.map(k => (
@@ -2300,7 +2303,7 @@ export default function AdminPengaturanPage() {
                       onChange={(e) => setNewPinjamJumlah(Number(e.target.value))}
                       placeholder="Jml"
                       min={1}
-                      style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                      style={{ padding: '6px 10px', fontSize: '0.85rem' }}
                     />
                   </div>
 
@@ -2311,7 +2314,7 @@ export default function AdminPengaturanPage() {
                       value={newPinjamNama}
                       onChange={(e) => setNewPinjamNama(e.target.value)}
                       placeholder="Nama Pelanggan Peminjam..."
-                      style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                      style={{ padding: '6px 10px', fontSize: '0.85rem' }}
                     />
                   )}
 
@@ -2321,7 +2324,7 @@ export default function AdminPengaturanPage() {
                     value={newPinjamCatatan}
                     onChange={(e) => setNewPinjamCatatan(e.target.value)}
                     placeholder="Catatan / Keperluan pinjam..."
-                    style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                    style={{ padding: '6px 10px', fontSize: '0.85rem' }}
                   />
 
                   <button type="button" onClick={handleAddPinjamanItem} className="btn btn-primary btn-sm" style={{ marginTop: '4px' }}>
@@ -2332,7 +2335,7 @@ export default function AdminPengaturanPage() {
                 {/* Table Daftar Pinjaman */}
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', maxHeight: '180px', overflowY: 'auto' }}>
                   {pinjamanListState.length === 0 ? (
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Belum ada data pinjaman.</p>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontStyle: 'italic' }}>Belum ada data pinjaman.</p>
                   ) : (
                     pinjamanListState.map((p, idx) => (
                       <div key={p.id || idx} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--inset-60)', padding: '8px 12px', borderRadius: '8px', border: '1px solid var(--glass-border)' }}>

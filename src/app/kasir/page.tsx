@@ -1,5 +1,7 @@
 'use client';
 
+import { konfirmasi, mintaTeks } from '@/lib/dialog';
+import { labelStatus } from '@/lib/label';
 import React, { useState, useEffect, useRef } from 'react';
 import { 
   Produk, Kontak, ZoneOngkir, Pesanan, PesananItem, 
@@ -222,7 +224,7 @@ export default function KasirPage() {
     } else if (newKat === 'pengembalian_kasbon') {
       setPeruntukanPengeluaran(karyNama ? `Pengembalian Kasbon - ${karyNama}` : 'Pengembalian Kasbon Karyawan');
     } else if (newKat === 'ongkir') {
-      setPeruntukanPengeluaran(karyNama ? `Ongkir / Transport - ${karyNama}` : 'Biaya Ongkir / Transportasi Delivery');
+      setPeruntukanPengeluaran(karyNama ? `Ongkir / Transport - ${karyNama}` : 'Biaya ongkir / transportasi antar');
       if (kary) {
         const pesananList = AppStore.getPesanan();
         const pengeluaranList = AppStore.getPengeluaran();
@@ -272,7 +274,7 @@ export default function KasirPage() {
     }
   };
 
-  const handleSavePengeluaran = (e: React.FormEvent) => {
+  const handleSavePengeluaran = async (e: React.FormEvent) => {
     e.preventDefault();
 
     let finalNominal = nominalPengeluaran;
@@ -300,7 +302,7 @@ export default function KasirPage() {
 
     const isKaryawanRequired = ['gaji', 'kasbon', 'pengembalian_kasbon', 'ongkir'].includes(kategoriPengeluaran);
     if (isKaryawanRequired && !selectedKaryawanId) {
-      alert('Pilih nama karyawan / driver pengantar terlebih dahulu untuk memproses pembayaran ongkir!');
+      alert('Pilih nama pengantar dulu untuk membayar ongkir.');
       return;
     }
 
@@ -335,7 +337,7 @@ export default function KasirPage() {
           alert(pesan + ' Hubungi owner kalau memang perlu dibayar lagi.');
           return;
         }
-        if (!confirm(pesan + ' Tetap bayar?')) return;
+        if (!(await konfirmasi({ judul: 'Nominal melebihi sisa gaji', isi: pesan, tombol: 'Tetap bayar' }))) return;
       }
     }
 
@@ -384,7 +386,7 @@ export default function KasirPage() {
     const cekBatas = AppStore.perluPersetujuan(kategoriPengeluaran, finalNominal);
     if (cekBatas.perlu) {
       const sisaBatas = Math.max(0, cekBatas.batas - cekBatas.terpakai);
-      if (!window.confirm(`Batas pengeluaran lain-lain per shift ${AppStore.formatRupiah(cekBatas.batas)}, sisa ${AppStore.formatRupiah(sisaBatas)}. Pengeluaran ${AppStore.formatRupiah(finalNominal)} ini perlu persetujuan owner dulu. Kirim permintaan?`)) return;
+      if (!(await konfirmasi({ judul: 'Perlu persetujuan owner', isi: `Batas pengeluaran lain-lain per shift ${AppStore.formatRupiah(cekBatas.batas)}, sisa ${AppStore.formatRupiah(sisaBatas)}. Pengeluaran ${AppStore.formatRupiah(finalNominal)} ini melewati batas itu.`, tombol: 'Kirim permintaan' }))) return;
       AppStore.ajukanPengeluaran(newPengeluaran);
       setNominalPengeluaran(0);
       setPeruntukanPengeluaran('');
@@ -572,8 +574,8 @@ export default function KasirPage() {
     };
   }, []);
 
-  const handleBatalkanPesanan = (psn: Pesanan) => {
-    const alasan = window.prompt(`Batalkan penjualan ${psn.no_nota} (${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)})?\n\nStok dan hutang akan dikembalikan. Tulis alasan pembatalan:`, '');
+  const handleBatalkanPesanan = async (psn: Pesanan) => {
+    const alasan = await mintaTeks({ judul: `Batalkan pesanan ${psn.no_nota}?`, isi: `${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)}. Stok dan hutang dikembalikan.`, label: 'Alasan pembatalan', wajib: 'Alasan pembatalan wajib diisi.', tombol: 'Batalkan pesanan', bahaya: true });
     if (alasan === null) return;
     if (!alasan.trim()) { alert('Alasan pembatalan wajib diisi.'); return; }
     try {
@@ -708,7 +710,7 @@ export default function KasirPage() {
     const zonaPelanggan = kontakList.find(k => k.id === id)?.zona_id;
     if (zonaPelanggan && zonaList.some(z => z.id === zonaPelanggan)) setSelectedZonaId(zonaPelanggan);
     if (isDelivery && (id === 'kt-1' || id === 'walk-in')) {
-      alert('Transaksi Layanan Kirim Antar (Delivery) Memerlukan Nama & Alamat Pelanggan!\n\nWalk-in Pelanggan Biasa tidak memiliki alamat pengantaran. Silakan daftarkan atau pilih Pelanggan Baru terlebih dahulu.');
+      alert('Kirim antar harus memakai nama dan alamat pelanggan.\n\nPilih pelanggan, atau daftarkan pelanggan baru dulu.');
       setShowAddKontakModal(true);
     }
     const target = kontakList.find(k => k.id === id);
@@ -846,7 +848,7 @@ export default function KasirPage() {
 
   const sedangProsesRef = useRef<boolean>(false);   // cegah dobel ketuk pada tombol proses
 
-  const handleProcessOrder = () => {
+  const handleProcessOrder = async () => {
     if (needsShift) {
       setShowCheckout(false);
       setShowBukaShiftModal(true);
@@ -861,7 +863,7 @@ export default function KasirPage() {
 
     if (isDelivery) {
       if (!selectedKontak || selectedKontak.id === 'kt-1' || selectedKontakId === 'kt-1') {
-        alert('Transaksi Layanan Kirim Antar (Delivery) Memerlukan Nama & Alamat Pelanggan!\n\nWalk-in Pelanggan Biasa tidak memiliki alamat pengantaran. Harap mendaftarkan atau memilih Pelanggan Baru terlebih dahulu agar driver tahu lokasi pengiriman!');
+        alert('Kirim antar harus memakai nama dan alamat pelanggan.\n\nPilih pelanggan, atau daftarkan pelanggan baru dulu, supaya pengantar tahu tujuannya.');
         setShowAddKontakModal(true);
         return;
       }
@@ -893,7 +895,7 @@ export default function KasirPage() {
     if (kembar) {
       const jam = new Date(kembar.created_at).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
       const status = kembar.status_pesanan === 'selesai' || kembar.status_pesanan === 'terkirim' ? 'sudah selesai' : 'masih menunggu dikirim';
-      if (!window.confirm(`PESANAN MIRIP DOBEL?\n\n${selectedKontak?.nama} sudah punya pesanan dengan isi yang sama: ${kembar.no_nota} (${jam}, ${status}).\n\nTekan OK untuk tetap membuat pesanan ini, atau Batal untuk tidak jadi.`)) return;
+      if (!(await konfirmasi({ judul: 'Pesanan ini mungkin dobel', isi: `${selectedKontak?.nama} sudah punya pesanan dengan isi yang sama: ${kembar.no_nota} (${jam}, ${status}).`, tombol: 'Tetap buat pesanan' }))) return;
     }
 
     if (sedangProsesRef.current) return;
@@ -1128,6 +1130,32 @@ export default function KasirPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  // Isi keranjang diingat di tab ini, jadi tidak hilang saat pindah halaman atau halaman dimuat ulang
+  const keranjangSiap = useRef(false);
+  useEffect(() => {
+    try {
+      const k = JSON.parse(sessionStorage.getItem('depo_keranjang') || 'null');
+      if (!k || k.user !== AppStore.getCurrentUser().id || Date.now() - k.waktu > 3 * 60 * 60 * 1000) return;
+      setCart(k.cart);
+      setSelectedKontakId(k.kontak);
+      setTipeTransaksi(k.tipe);
+      setIsDelivery(k.antar);
+      setSelectedZonaId(k.zona);
+      setMetodePembayaran(k.bayar);
+      setCatatan(k.catatan);
+    } catch { /* abaikan */ }
+  }, []);
+  useEffect(() => {
+    if (!keranjangSiap.current) { keranjangSiap.current = true; return; } // kali pertama: isi lama belum dipulihkan
+    try {
+      if (Object.keys(cart).length === 0) sessionStorage.removeItem('depo_keranjang');
+      else sessionStorage.setItem('depo_keranjang', JSON.stringify({
+        user: AppStore.getCurrentUser().id, waktu: Date.now(), cart, kontak: selectedKontakId, tipe: tipeTransaksi,
+        antar: isDelivery, zona: selectedZonaId, bayar: metodePembayaran, catatan
+      }));
+    } catch { /* abaikan */ }
+  }, [cart, selectedKontakId, tipeTransaksi, isDelivery, selectedZonaId, metodePembayaran, catatan]);
+
   // Keranjang kosong: lembar pembayaran menutup sendiri
   useEffect(() => {
     if (showCheckout && cartItems.length === 0) setShowCheckout(false);
@@ -1199,7 +1227,7 @@ export default function KasirPage() {
             <Banknote size={22} color="#34d399" aria-hidden="true" />
             <span style={{ flex: 1 }}>
               <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Kas laci saat ini</span>
-              <strong style={{ fontSize: '1.15rem', color: 'var(--c-green)' }}>{AppStore.formatRupiah(saldoKasDiTangan)}</strong>
+              <strong style={{ fontSize: '1.1rem', color: 'var(--c-green)' }}>{AppStore.formatRupiah(saldoKasDiTangan)}</strong>
             </span>
             {showKasDetail ? <ChevronUp size={18} color="#94a3b8" aria-hidden="true" /> : <ChevronDown size={18} color="#94a3b8" aria-hidden="true" />}
           </button>
@@ -1253,7 +1281,7 @@ export default function KasirPage() {
               <div style={{ background: 'var(--inset-70)', padding: '8px 12px', borderRadius: '10px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Uang di kurir: </span>
                 <strong style={{ color: uangDiKurir > 0 ? 'var(--c-amber)' : 'var(--c-green)' }}>{AppStore.formatRupiah(uangDiKurir)}</strong>
-                {totalSetoranShift > 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}> (setoran shift ini {AppStore.formatRupiah(totalSetoranShift)})</span>}
+                {totalSetoranShift > 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}> (setoran shift ini {AppStore.formatRupiah(totalSetoranShift)})</span>}
               </div>
             )}
           </div>
@@ -1283,8 +1311,8 @@ export default function KasirPage() {
                       </div>
                     )}
                     <h2 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)' }}>{prod.nama_produk}</h2>
-                    <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>{prod.volume_liter} Liter</p>
-                    <div style={{ marginTop: '6px', fontSize: '1.05rem', fontWeight: 800, color: 'var(--c-green)' }}>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>{prod.volume_liter} Liter</p>
+                    <div style={{ marginTop: '6px', fontSize: '1.1rem', fontWeight: 800, color: 'var(--c-green)' }}>
                       {AppStore.formatRupiah(prod.harga_tempat)}
                     </div>
                     {prod.kena_ongkir && (
@@ -1319,10 +1347,10 @@ export default function KasirPage() {
         <div className="sticky-checkout no-print">
           <div className="sticky-checkout-inner">
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                 {cartItems.reduce((acc, item) => acc + item.jumlah, 0)} item{isDelivery ? ' - diantar' : ''}
               </div>
-              <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-green)' }}>{AppStore.formatRupiah(totalAkhir)}</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)' }}>{AppStore.formatRupiah(totalAkhir)}</div>
             </div>
             <button type="button" className="btn btn-success btn-lg" onClick={openCheckout} style={{ minWidth: '150px' }}>
               <ShoppingCart size={20} aria-hidden="true" /> Bayar
@@ -1348,7 +1376,7 @@ export default function KasirPage() {
                 <div key={item.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px' }}>
                   <div style={{ minWidth: 0 }}>
                     <div style={{ fontWeight: 600 }}>{item.nama_produk}</div>
-                    <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                       {AppStore.formatRupiah(item.harga_satuan)} x {item.jumlah} = <strong style={{ color: 'var(--c-sky)' }}>{AppStore.formatRupiah(item.subtotal)}</strong>
                       {item.harga_khusus && <span className="badge badge-primary" style={{ marginLeft: '6px' }}>harga khusus</span>}
                     </div>
@@ -1515,17 +1543,17 @@ export default function KasirPage() {
 
             {/* Total */}
             <div style={{ marginTop: '14px', background: 'var(--inset-80)', padding: '14px', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', color: 'var(--text-muted)' }}>
                 <span>Subtotal produk</span>
                 <span>{AppStore.formatRupiah(subtotalProduk)}</span>
               </div>
               {isDelivery && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', color: 'var(--c-amber)', marginTop: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', color: 'var(--c-amber)', marginTop: '4px' }}>
                   <span>Ongkir ({totalUnitOngkir} unit x {AppStore.formatRupiah(tarifOngkirPerUnit)})</span>
                   <span>+{AppStore.formatRupiah(totalOngkir)}</span>
                 </div>
               )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed var(--glass-border)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed var(--glass-border)' }}>
                 <span>TOTAL</span>
                 <span>{AppStore.formatRupiah(totalAkhir)}</span>
               </div>
@@ -1627,7 +1655,7 @@ export default function KasirPage() {
                   <Icon size={22} color="#38bdf8" aria-hidden="true" />
                   <span>
                     <span style={{ display: 'block', fontWeight: 700 }}>{title}</span>
-                    <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{desc}</span>
+                    <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{desc}</span>
                   </span>
                 </button>
               ))}
@@ -1721,26 +1749,26 @@ export default function KasirPage() {
                     }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
                         <strong>{psn.nama_pelanggan}</strong>
-                        <span className="badge badge-warning">{psn.status_pesanan.replace('_', ' ')}</span>
+                        <span className="badge badge-warning">{labelStatus(psn.status_pesanan)}</span>
                       </div>
-                      <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '2px' }}>{psn.no_nota} - order {durInfo.jamOrder}</div>
-                      <div style={{ marginTop: '6px', fontSize: '0.82rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>{psn.no_nota} - dipesan {durInfo.jamOrder}</div>
+                      <div style={{ marginTop: '6px', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <Truck size={14} aria-hidden="true" />
                         <span>Pengantar: <strong style={{ color: psn.pengantar_id ? 'var(--text-main)' : 'var(--c-amber)' }}>{AppStore.namaPengantar(psn.pengantar_id)}</strong></span>
                         <button type="button" className="btn btn-secondary btn-sm" style={{ padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => setGantiPsn(psn)}>Ganti pengantar</button>
                       </div>
                       {dariShiftLalu(psn) && (
                         <div style={{ marginTop: '6px' }}>
-                          <span className="badge badge-warning" style={{ fontSize: '0.72rem' }}>Dari shift sebelumnya</span>
+                          <span className="badge badge-warning" style={{ fontSize: '0.75rem' }}>Dari shift sebelumnya</span>
                         </div>
                       )}
                       {kembarMenunggu(psn) && (
-                        <div role="status" style={{ marginTop: '6px', fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-red)' }}>
+                        <div role="status" style={{ marginTop: '6px', fontSize: '0.85rem', fontWeight: 700, color: 'var(--c-red)' }}>
                           <AlertTriangle size={14} style={{ display: 'inline', marginRight: '4px' }} aria-hidden="true" />
-                          Kemungkinan kembar dengan {kembarMenunggu(psn)?.no_nota}. Kalau dobel, tekan Cancel order.
+                          Kemungkinan kembar dengan {kembarMenunggu(psn)?.no_nota}. Kalau dobel, tekan Batalkan pesanan.
                         </div>
                       )}
-                      <div style={{ fontSize: '0.9rem', marginTop: '6px', color: 'var(--text-2)' }}>{formatProdukRingkas(psn.items)}</div>
+                      <div style={{ fontSize: '0.95rem', marginTop: '6px', color: 'var(--text-2)' }}>{formatProdukRingkas(psn.items)}</div>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginTop: '6px', flexWrap: 'wrap' }}>
                         <strong style={{ color: 'var(--c-green)' }}>{AppStore.formatRupiah(psn.total_akhir)}</strong>
                         <span style={{ fontWeight: 700, color: durInfo.isTerlambat ? 'var(--c-red)' : 'var(--c-sky)' }}>
@@ -1753,7 +1781,7 @@ export default function KasirPage() {
                           <Check size={16} aria-hidden="true" /> Sudah terkirim
                         </button>
                         <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)' }} onClick={() => handleBatalkanPesanan(psn)}>
-                          <XCircle size={16} aria-hidden="true" /> Cancel order
+                          <XCircle size={16} aria-hidden="true" /> Batalkan pesanan
                         </button>
                         {durInfo.isTerlambat && (isSnoozed ? (
                           <span className="badge badge-warning">Ditunda {remainingSnoozeMins} menit</span>
@@ -1781,7 +1809,7 @@ export default function KasirPage() {
 
       {/* Modal Form Entry Pembayaran / Pelunasan Utang */}
       {showBayarHutangModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px', overflowY: 'auto'
@@ -1791,7 +1819,7 @@ export default function KasirPage() {
             border: '1px solid var(--glass-border)', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <CreditCard size={22} color="#f59e0b" /> Entry Pembayaran Utang Pelanggan
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowBayarHutangModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
@@ -1824,7 +1852,7 @@ export default function KasirPage() {
                   <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                       <span>Sisa Utang Saat Ini:</span>
-                      <strong style={{ fontSize: '1.05rem', color: hutang > 0 ? 'var(--c-red-strong)' : 'var(--c-green)' }}>{AppStore.formatRupiah(hutang)}</strong>
+                      <strong style={{ fontSize: '1.1rem', color: hutang > 0 ? 'var(--c-red-strong)' : 'var(--c-green)' }}>{AppStore.formatRupiah(hutang)}</strong>
                     </div>
                     {hutang > 0 && (
                       <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
@@ -1893,7 +1921,7 @@ export default function KasirPage() {
                     required 
                   />
                   {uangDiterimaHutang >= nominalBayarHutang && (
-                    <span style={{ fontSize: '0.8rem', color: 'var(--c-green)', display: 'block', marginTop: '4px', fontWeight: 700 }}>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--c-green)', display: 'block', marginTop: '4px', fontWeight: 700 }}>
                       Kembalian: {AppStore.formatRupiah(uangDiterimaHutang - nominalBayarHutang)}
                     </span>
                   )}
@@ -1928,7 +1956,7 @@ export default function KasirPage() {
 
       {/* Popup Notifikasi Tunggakan Utang Saat Transaksi Berikutnya */}
       {showHutangNotifModal && notifKontak && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '16px', overflowY: 'auto'
@@ -1956,15 +1984,15 @@ export default function KasirPage() {
             <div style={{ background: 'var(--inset-70)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)', marginBottom: '20px' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Nama Pelanggan:</span>
-                <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem' }}>{notifKontak.nama}</strong>
+                <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem' }}>{notifKontak.nama}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '6px' }}>
                 <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>Status / Tipe:</span>
                 <span className="badge badge-primary">{notifKontak.tipe.toUpperCase()}</span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '8px', borderTop: '1px dashed var(--glass-border)' }}>
-                <span style={{ color: 'var(--text-muted)', fontSize: '0.9rem', fontWeight: 700 }}>Total Utang Belum Lunas:</span>
-                <strong style={{ color: 'var(--c-red-strong)', fontSize: '1.15rem' }}>{AppStore.formatRupiah(notifKontak.hutang_saat_ini || 0)}</strong>
+                <span style={{ color: 'var(--text-muted)', fontSize: '0.95rem', fontWeight: 700 }}>Total Utang Belum Lunas:</span>
+                <strong style={{ color: 'var(--c-red-strong)', fontSize: '1.1rem' }}>{AppStore.formatRupiah(notifKontak.hutang_saat_ini || 0)}</strong>
               </div>
             </div>
 
@@ -1983,6 +2011,7 @@ export default function KasirPage() {
               </button>
               <button 
                 type="button" 
+                data-tutup
                 onClick={() => setShowHutangNotifModal(false)} 
                 className="btn btn-secondary" 
                 style={{ width: '100%' }}
@@ -1996,7 +2025,7 @@ export default function KasirPage() {
 
       {/* Popup Modal Form Quick Tambah Kontak Baru */}
       {showAddKontakModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10001, padding: '16px', overflowY: 'auto'
@@ -2006,7 +2035,7 @@ export default function KasirPage() {
             border: '1px solid var(--glass-border)', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <UserPlus size={22} color="#0284c7" /> Tambah Kontak Pelanggan / Reseller
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowAddKontakModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
@@ -2090,7 +2119,7 @@ export default function KasirPage() {
 
       {/* Popup Modal Form Entry Pengeluaran Kasir / Lain-Lain */}
       {showAddPengeluaranModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10002, padding: '16px', overflowY: 'auto'
@@ -2100,7 +2129,7 @@ export default function KasirPage() {
             border: '2px solid var(--c-red-strong)', boxShadow: '0 25px 50px -12px rgba(239, 68, 68, 0.3)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <TrendingDown size={22} color="#f87171" /> Entry Pengeluaran Kasir (Lain-Lain)
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowAddPengeluaranModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
@@ -2116,7 +2145,7 @@ export default function KasirPage() {
               border: kategoriPengeluaran === 'pengembalian_kasbon'
                 ? '1px solid var(--c-green)'
                 : '1px solid rgba(239, 68, 68, 0.3)',
-              borderRadius: '10px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.82rem',
+              borderRadius: '10px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.85rem',
               color: kategoriPengeluaran === 'pengembalian_kasbon' ? 'var(--c-green)' : 'var(--c-red-soft)'
             }}>
               {kategoriPengeluaran === 'pengembalian_kasbon' ? (
@@ -2135,7 +2164,7 @@ export default function KasirPage() {
               const batas = AppStore.getPengaturan().batas_lain_per_shift || 0;
               if (milikku.length === 0 && !(batas > 0 && me.role === 'kasir')) return null;
               return (
-                <div style={{ background: 'var(--inset-60)', border: '1px solid var(--glass-border)', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '0.82rem' }}>
+                <div style={{ background: 'var(--inset-60)', border: '1px solid var(--glass-border)', borderRadius: '10px', padding: '10px 12px', marginBottom: '12px', fontSize: '0.85rem' }}>
                   {batas > 0 && me.role === 'kasir' && (
                     <div style={{ color: 'var(--text-muted)' }}>
                       Batas pengeluaran lain-lain per shift: <strong>{AppStore.formatRupiah(batas)}</strong>, terpakai <strong>{AppStore.formatRupiah(AppStore.totalLainShift(me.id))}</strong>. Lewat batas perlu persetujuan owner.
@@ -2163,7 +2192,7 @@ export default function KasirPage() {
                 >
                   <option value="operasional">Operasional Depo / Toko</option>
                   <option value="pembelian_air_baku">Pembelian Air Baku (Truk Tangki)</option>
-                  {AppStore.kasirBolehBayar('ongkir') && <option value="ongkir">Ongkir / Transportasi Delivery</option>}
+                  {AppStore.kasirBolehBayar('ongkir') && <option value="ongkir">Ongkir / transportasi antar</option>}
                   {AppStore.kasirBolehBayar('gaji') && <option value="gaji">Pembayaran Gaji Karyawan</option>}
                   <option value="kasbon">Pemberian Kasbon Karyawan</option>
                   <option value="pengembalian_kasbon">Pengembalian / Pelunasan Kasbon Karyawan</option>
@@ -2190,12 +2219,12 @@ export default function KasirPage() {
                   background: 'rgba(2, 132, 199, 0.15)', border: '1px solid var(--c-sky)',
                   borderRadius: '14px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px'
                 }}>
-                  <div style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--c-sky)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                  <div style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--c-sky)', display: 'flex', alignItems: 'center', gap: '6px' }}>
                     Rincian Pasokan Air Baku Truk Tangki
                   </div>
 
                   <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" style={{ fontSize: '0.8rem' }}>
+                    <label className="form-label" style={{ fontSize: '0.85rem' }}>
                       Nama Vendor / Sopir Pengirim <span style={{ color: 'var(--c-red-strong)' }}>*</span>
                     </label>
                     <input 
@@ -2214,7 +2243,7 @@ export default function KasirPage() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" style={{ fontSize: '0.8rem' }}>
+                      <label className="form-label" style={{ fontSize: '0.85rem' }}>
                         Volume Air Masuk (Liter) <span style={{ color: 'var(--c-red-strong)' }}>*</span>
                       </label>
                       <input 
@@ -2233,7 +2262,7 @@ export default function KasirPage() {
                     </div>
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" style={{ fontSize: '0.8rem' }}>
+                      <label className="form-label" style={{ fontSize: '0.85rem' }}>
                         Harga Perolehan Air (Rp) <span style={{ color: 'var(--c-red-strong)' }}>*</span>
                       </label>
                       <input 
@@ -2254,7 +2283,7 @@ export default function KasirPage() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px' }}>
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" style={{ fontSize: '0.8rem' }}>
+                      <label className="form-label" style={{ fontSize: '0.85rem' }}>
                         Tips / Uang Minum Sopir (Rp)
                       </label>
                       <input 
@@ -2272,7 +2301,7 @@ export default function KasirPage() {
                     </div>
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label" style={{ fontSize: '0.8rem' }}>
+                      <label className="form-label" style={{ fontSize: '0.85rem' }}>
                         Meteran Waktu Diisi (Liter) <span style={{ color: 'var(--c-red-strong)' }}>*</span>
                       </label>
                       <input 
@@ -2288,12 +2317,12 @@ export default function KasirPage() {
                   </div>
 
                   <div style={{ background: 'var(--inset-80)', padding: '10px 14px', borderRadius: '10px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', border: '1px solid var(--w-10)' }}>
-                    <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Nominal Kas Keluar:</span>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Total Nominal Kas Keluar:</span>
                     <strong style={{ fontSize: '1.1rem', color: 'var(--c-green)' }}>
                       {AppStore.formatRupiah(Number(hargaPerolehanAir) + Number(tipsSopirAir))}
                     </strong>
                   </div>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--c-sky)' }}>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--c-sky)' }}>
                     Stok Air Baku di Tangki Depo akan otomatis bertambah <strong>+{volumeAirBaku} Liter</strong> &amp; Posisi Meteran Air diperbarui ke <strong>{meteranWaktuDiisi.toLocaleString('id-ID')} Liter</strong> setelah disimpan.
                   </span>
                 </div>
@@ -2318,7 +2347,7 @@ export default function KasirPage() {
                 {/* Form Inline Tambah Penerima Baru */}
                 {showAddPenerimaInput && (
                   <div style={{ background: 'rgba(2, 132, 199, 0.12)', padding: '12px', borderRadius: '10px', border: '1px solid var(--c-primary)', marginBottom: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    <span style={{ fontSize: '0.8rem', fontWeight: 700, color: 'var(--c-sky)' }}>Tambah Nama Penerima Baru / Vendor / Pihak Ketiga</span>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--c-sky)' }}>Tambah Nama Penerima Baru / Vendor / Pihak Ketiga</span>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
                       <input 
                         type="text" 
@@ -2326,7 +2355,7 @@ export default function KasirPage() {
                         value={namaPenerimaInput}
                         onChange={(e) => setNamaPenerimaInput(e.target.value)}
                         placeholder="Nama Penerima Baru..."
-                        style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                        style={{ padding: '6px 10px', fontSize: '0.85rem' }}
                       />
                       <input 
                         type="text" 
@@ -2334,7 +2363,7 @@ export default function KasirPage() {
                         value={jabatanPenerimaInput}
                         onChange={(e) => setJabatanPenerimaInput(e.target.value)}
                         placeholder="Peran (opsional)..."
-                        style={{ padding: '6px 10px', fontSize: '0.8rem' }}
+                        style={{ padding: '6px 10px', fontSize: '0.85rem' }}
                       />
                     </div>
                     <button 
@@ -2421,7 +2450,7 @@ export default function KasirPage() {
       )}
       {/* Popup Modal Form Entry Hutang Toko */}
       {showAddHutangTokoModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10003, padding: '16px', overflowY: 'auto'
@@ -2431,7 +2460,7 @@ export default function KasirPage() {
             border: '2px solid var(--c-amber)', boxShadow: '0 25px 50px -12px rgba(251, 191, 36, 0.3)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <BookOpen size={22} color="#fbbf24" /> Entry Catatan Hutang Toko / Pinjaman
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowAddHutangTokoModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
@@ -2442,7 +2471,7 @@ export default function KasirPage() {
             {/* Info Banner */}
             <div style={{
               background: 'rgba(251, 191, 36, 0.12)', border: '1px solid rgba(251, 191, 36, 0.3)',
-              borderRadius: '10px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.82rem', color: 'var(--c-yellow-soft)'
+              borderRadius: '10px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.85rem', color: 'var(--c-yellow-soft)'
             }}>
               <strong>Catatan Kewajiban Toko:</strong> Pencatatan hutang toko (pinjaman/talangan dari Karyawan atau Orang Ketiga/Vendor) yang wajib dilunasi oleh Depo.
             </div>

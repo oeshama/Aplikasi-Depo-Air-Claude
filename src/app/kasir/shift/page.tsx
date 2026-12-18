@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi, mintaTeks } from '@/lib/dialog';
 import React, { useState, useEffect } from 'react';
 import { adalahPenjualan } from '@/lib/labaRugi';
 import { AppStore } from '@/lib/store';
@@ -103,9 +104,9 @@ export default function ShiftKasirPage() {
   const saldoKasirDisetorOwner = Math.max(0, saldoEkspektasiKas);
   const selisih = saldoAktual ? saldoAktual - saldoEkspektasiKas : 0;
 
-  const handleDeletePengeluaran = (id: string, peruntukan: string) => {
+  const handleDeletePengeluaran = async (id: string, peruntukan: string) => {
     const dampak = AppStore.infoBatalPengeluaran(id);
-    const alasan = window.prompt(`Batalkan pengeluaran "${peruntukan}"?\nUangnya kembali dihitung di laci.${dampak ? '\n\n' + dampak : ''}\n\nTulis alasan (mis. dobel atau salah catat):`, '');
+    const alasan = await mintaTeks({ judul: `Batalkan pengeluaran "${peruntukan}"?`, isi: `Uangnya kembali dihitung di laci.${dampak ? '\n\n' + dampak : ''}`, label: 'Alasan (mis. dobel atau salah catat)', tombol: 'Batalkan pengeluaran', bahaya: true });
     if (alasan === null) return;
     try {
       AppStore.batalkanPengeluaran(id, alasan);
@@ -230,7 +231,7 @@ export default function ShiftKasirPage() {
                 <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-strong)' }}>
                   ALARM: STOK AIR BAKU TANGKI DEPO MENIPIS! ({stokAirBakuShift.toLocaleString('id-ID')} Liter)
                 </h4>
-                <p style={{ fontSize: '0.82rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
                   Stok saat ini ({stokAirBakuShift.toLocaleString('id-ID')} L) telah mencapai / di bawah batas minimum pengingat (Min: {minStokAirBakuShift.toLocaleString('id-ID')} L). Segera infokan ke Owner / Admin atau pesan pasokan air baku tangki!
                 </p>
               </div>
@@ -242,7 +243,7 @@ export default function ShiftKasirPage() {
       <div className="glass-card animate-fade-in" style={{ padding: '28px' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '24px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <Receipt size={24} color="#0284c7" /> Rekap Shift &amp; Kas Setoran Owner
             </h1>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -275,7 +276,7 @@ export default function ShiftKasirPage() {
             <h2 style={{ fontSize: '1.8rem', fontWeight: 900, color: 'var(--c-green)', marginTop: '4px' }}>
               {AppStore.formatRupiah(saldoKasirDisetorOwner)}
             </h2>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-2)', marginTop: '2px' }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-2)', marginTop: '2px' }}>
               Formula: (Modal Awal + Tunai Masuk + Pelunasan Kasbon) - Total Pengeluaran Keluar
             </p>
           </div>
@@ -309,41 +310,41 @@ export default function ShiftKasirPage() {
         {/* Ringkasan Kas Grid */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '24px' }}>
           <div className="glass-card" style={{ padding: '16px', background: 'var(--inset-60)' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Total Penjualan Omzet</span>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Total Penjualan Omzet</span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
               {AppStore.formatRupiah(totalOmzet)}
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{penjualanHariIni.length} Transaksi Hari Ini</span>
           </div>
 
           <div className="glass-card" style={{ padding: '16px', background: 'var(--inset-60)' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Kas Tunai Masuk</span>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Kas Tunai Masuk</span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
               {AppStore.formatRupiah(totalTunai)}
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Terima Uang Tunai</span>
           </div>
 
           <div className="glass-card" style={{ padding: '16px', background: 'rgba(239, 68, 68, 0.12)', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--c-red-soft)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <TrendingDown size={14} color="#f87171" /> Pengeluaran Kasir
             </span>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
               -{AppStore.formatRupiah(totalPengeluaranKeluar)}
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)' }}>Ongkir, Gaji, Kasbon, dll</span>
           </div>
 
           <div className="glass-card" style={{ padding: '16px', background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--c-green-soft)' }}>Pengembalian Kasbon</span>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--c-green-soft)' }}>Pengembalian Kasbon</span>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
               +{AppStore.formatRupiah(totalPengembalianKasbon)}
             </h3>
             <span style={{ fontSize: '0.75rem', color: 'var(--c-green-soft)' }}>Masuk Laci Kasir</span>
           </div>
 
           <div className="glass-card" style={{ padding: '16px', background: 'rgba(2, 132, 199, 0.12)', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
-            <span style={{ fontSize: '0.8rem', color: 'var(--c-blue-soft)', display: 'flex', alignItems: 'center', gap: '4px' }}>
+            <span style={{ fontSize: '0.85rem', color: 'var(--c-blue-soft)', display: 'flex', alignItems: 'center', gap: '4px' }}>
               <Droplets size={14} color="#38bdf8" /> Meteran Air Depo
             </span>
             <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
@@ -370,7 +371,7 @@ export default function ShiftKasirPage() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', textAlign: 'left', background: 'var(--inset-60)' }}>
                     <th style={{ padding: '10px' }}>Waktu</th>
@@ -410,7 +411,7 @@ export default function ShiftKasirPage() {
                           )}
                         </td>
                         <td style={{ padding: '10px' }}>
-                          <span className={`badge ${isMasuk ? 'badge-success' : 'badge-secondary'}`} style={{ fontSize: '0.7rem' }}>
+                          <span className={`badge ${isMasuk ? 'badge-success' : 'badge-secondary'}`} style={{ fontSize: '0.75rem' }}>
                             {(item.kategori || 'lain_lain').replace('_', ' ').toUpperCase()}
                           </span>
                         </td>
@@ -444,7 +445,7 @@ export default function ShiftKasirPage() {
               <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <BookOpen size={18} color="#fbbf24" /> Catatan Hutang Toko (Ke Karyawan &amp; Orang Ketiga)
               </h4>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.78rem', marginTop: '2px' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
                 Pelunasan hutang toko menggunakan uang kasir akan dicatat otomatis sebagai pengeluaran kas.
               </p>
             </div>
@@ -457,7 +458,7 @@ export default function ShiftKasirPage() {
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', textAlign: 'left', background: 'var(--inset-60)' }}>
                     <th style={{ padding: '10px' }}>Tanggal</th>
@@ -480,7 +481,7 @@ export default function ShiftKasirPage() {
                         {item.nama_pihak}
                       </td>
                       <td style={{ padding: '10px' }}>
-                        <span className={`badge ${item.tipe_pihak === 'karyawan' ? 'badge-primary' : 'badge-secondary'}`} style={{ fontSize: '0.68rem' }}>
+                        <span className={`badge ${item.tipe_pihak === 'karyawan' ? 'badge-primary' : 'badge-secondary'}`} style={{ fontSize: '0.75rem' }}>
                           {item.tipe_pihak === 'karyawan' ? 'KARYAWAN' : 'ORANG KE-3'}
                         </span>
                       </td>
@@ -495,7 +496,7 @@ export default function ShiftKasirPage() {
                         {AppStore.formatRupiah(item.sisa_hutang)}
                       </td>
                       <td style={{ padding: '10px', textAlign: 'center' }}>
-                        <span className={`badge ${item.status === 'lunas' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.68rem' }}>
+                        <span className={`badge ${item.status === 'lunas' ? 'badge-success' : 'badge-danger'}`} style={{ fontSize: '0.75rem' }}>
                           {item.status.toUpperCase().replace('_', ' ')}
                         </span>
                       </td>
@@ -503,10 +504,10 @@ export default function ShiftKasirPage() {
                         <div style={{ display: 'flex', gap: '4px', justifyContent: 'center' }}>
                           {item.sisa_hutang > 0 && (
                             <button 
-                              onClick={() => {
-                                const inputNominal = prompt(`Masukkan nominal pelunasan hutang toko untuk "${item.nama_pihak}":`, String(item.sisa_hutang));
+                              onClick={async () => {
+                                const inputNominal = await mintaTeks({ judul: `Bayar hutang toko ke ${item.nama_pihak}`, isi: `Sisa hutang ${AppStore.formatRupiah(item.sisa_hutang)}. Uang diambil dari kas laci.`, label: 'Nominal yang dibayar (Rp)', awal: String(item.sisa_hutang), angka: true, wajib: 'Isi nominalnya dulu.', tombol: 'Bayar' });
                                 if (inputNominal) {
-                                  const num = Number(inputNominal);
+                                  const num = Number(inputNominal.replace(/[^0-9]/g, ''));
                                   if (num > 0) {
                                     try {
                                       AppStore.bayarHutangToko(item.id, num);
@@ -518,19 +519,19 @@ export default function ShiftKasirPage() {
                                 }
                               }}
                               className="btn btn-success btn-sm"
-                              style={{ padding: '4px 8px', fontSize: '0.72rem' }}
+                              style={{ padding: '4px 8px', fontSize: '0.75rem' }}
                             >
                               Bayar Kas
                             </button>
                           )}
                           <button 
-                            onClick={() => {
-                              if (confirm(`Hapus catatan hutang toko "${item.nama_pihak} - ${item.peruntukan}"?`)) {
+                            onClick={async () => {
+                              if (await konfirmasi({ judul: 'Hapus catatan hutang toko?', isi: `${item.nama_pihak} - ${item.peruntukan}`, tombol: 'Hapus', bahaya: true })) {
                                 AppStore.deleteHutangToko(item.id);
                               }
                             }}
                             className="btn btn-danger btn-sm"
-                            style={{ padding: '4px 6px', fontSize: '0.72rem' }}
+                            style={{ padding: '4px 6px', fontSize: '0.75rem' }}
                             title="Hapus Catatan"
                           >
                             <Trash2 size={13} />

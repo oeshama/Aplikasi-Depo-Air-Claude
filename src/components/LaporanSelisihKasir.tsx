@@ -42,10 +42,10 @@ export default function LaporanSelisihKasir() {
       </div>
 
       {baris.length === 0 ? (
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Belum ada shift ditutup atau setoran diterima pada periode ini.</p>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Belum ada shift ditutup atau setoran diterima pada periode ini.</p>
       ) : (
         <>
-          <div style={{ fontSize: '0.9rem', marginBottom: '8px' }}>
+          <div style={{ fontSize: '0.95rem', marginBottom: '8px' }}>
             Total selisih semua kasir: <strong style={{ color: warna(totalSelisih) }}>{teks(totalSelisih)}</strong>
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
@@ -57,7 +57,7 @@ export default function LaporanSelisihKasir() {
                     <strong>{b.kasir_nama}</strong>
                     <strong style={{ color: warna(total) }}>{teks(total)}</strong>
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', marginTop: '6px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', marginTop: '6px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                     <span>Shift ditutup: <strong style={{ color: 'var(--text-main)' }}>{b.jumlah_shift}</strong></span>
                     <span>Selisih hitung laci: <strong style={{ color: warna(b.selisih_shift) }}>{teks(b.selisih_shift)}</strong></span>
                     <span>Diserahkan ke owner: <strong style={{ color: 'var(--text-main)' }}>{fmt(b.total_diserahkan)}</strong></span>
@@ -70,14 +70,14 @@ export default function LaporanSelisihKasir() {
 
           {rincian.length > 0 && (
             <details style={{ marginTop: '10px' }}>
-              <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--c-sky)', fontSize: '0.9rem' }}>
+              <summary style={{ cursor: 'pointer', fontWeight: 600, color: 'var(--c-sky)', fontSize: '0.95rem' }}>
                 Lihat {rincian.length} kejadian yang tidak pas
               </summary>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', marginTop: '8px' }}>
                 {rincian.map((r, i) => (
                   <div key={i} style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '8px 12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                      <span style={{ fontSize: '0.88rem' }}>{r.kasir_nama} - {r.jenis === 'shift' ? 'tutup shift' : 'setoran'}</span>
+                      <span style={{ fontSize: '0.85rem' }}>{r.kasir_nama} - {r.jenis === 'shift' ? 'tutup shift' : 'setoran'}</span>
                       <strong style={{ color: warna(r.selisih), whiteSpace: 'nowrap' }}>{teks(r.selisih)}</strong>
                     </div>
                     <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>

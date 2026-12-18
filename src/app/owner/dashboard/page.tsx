@@ -1,5 +1,7 @@
 'use client';
 
+import { konfirmasi, mintaTeks } from '@/lib/dialog';
+import { labelStatus } from '@/lib/label';
 import React, { useState, useEffect } from 'react';
 import GantiPengantarSheet from '@/components/GantiPengantarSheet';
 import KoreksiBatalSheet from '@/components/KoreksiBatalSheet';
@@ -110,19 +112,19 @@ export default function OwnerDashboardPage() {
     alert('Target penjualan berhasil diperbarui!');
   };
 
-  const handleOpenBayarOngkirModal = (item: any, kat: string = 'ongkir') => {
+  const handleOpenBayarOngkirModal = async (item: any, kat: string = 'ongkir') => {
     setTargetKaryawanBayar(item);
     setKategoriBayarStaf(kat);
     
     if (kat === 'ongkir') {
       const sisa = item.sisaOngkirBelumTerbayar || 0;
       setNominalBayarStaf(sisa > 0 ? sisa : item.totalOngkirOrderTerjadi || 0);
-      setPeruntukanBayarStaf(`Pembayaran Ongkir Delivery - ${item.kary.nama}`);
+      setPeruntukanBayarStaf(`Pembayaran ongkir antar - ${item.kary.nama}`);
     } else if (kat === 'gaji') {
       const tglGaji = item.kary.tanggal_jatuh_tempo_gaji || 25;
       const todayDate = new Date().getDate();
       if (todayDate < tglGaji) {
-        if (!confirm(`Pembayaran gaji untuk ${item.kary.nama} belum jatuh tempo (Jatuh Tempo: Tanggal ${tglGaji}). Apakah Anda yakin ingin memproses pembayaran gaji lebih awal?`)) {
+        if (!(await konfirmasi({ judul: `Bayar gaji ${item.kary.nama} lebih awal?`, isi: `Gaji ini baru jatuh tempo tanggal ${tglGaji}.`, tombol: 'Bayar sekarang' }))) {
           return;
         }
       }
@@ -144,7 +146,7 @@ export default function OwnerDashboardPage() {
     setShowBayarHakModal(true);
   };
 
-  const handleSaveBayarHakStaf = (e: React.FormEvent) => {
+  const handleSaveBayarHakStaf = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!targetKaryawanBayar) return;
 
@@ -167,7 +169,7 @@ export default function OwnerDashboardPage() {
     }
     if (kategoriBayarStaf === 'gaji') {
       const sisaGaji = targetKaryawanBayar.sisaGajiBelumDibayar || 0;
-      if (nominalBayarStaf > sisaGaji && !confirm('Gaji ' + targetKaryawanBayar.kary.nama + ' bulan ini tinggal ' + AppStore.formatRupiah(sisaGaji) + '. Nominal ' + AppStore.formatRupiah(nominalBayarStaf) + ' melebihi sisa itu. Tetap bayar?')) return;
+      if (nominalBayarStaf > sisaGaji && !(await konfirmasi({ judul: 'Nominal melebihi sisa gaji', isi: 'Gaji ' + targetKaryawanBayar.kary.nama + ' bulan ini tinggal ' + AppStore.formatRupiah(sisaGaji) + ', sedangkan yang dibayar ' + AppStore.formatRupiah(nominalBayarStaf) + '.', tombol: 'Tetap bayar' }))) return;
     }
 
     const currentUser = AppStore.getCurrentUser();
@@ -392,20 +394,18 @@ export default function OwnerDashboardPage() {
   const [koreksiPsn, setKoreksiPsn] = useState<Pesanan | null>(null);
 
   // Batalkan pesanan yang SUDAH terkirim/selesai (dobel atau salah input). Hanya owner/admin.
-  const handleBatalkanTerkirim = (psn: Pesanan) => {
+  const handleBatalkanTerkirim = async (psn: Pesanan) => {
     const manual = !!pengaturan.koreksi_batal_manual;
     const shift = AppStore.shiftSudahDitutup(psn);
     const peringatan = [
-      `Batalkan pesanan ${psn.no_nota} (${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)}) yang SUDAH terkirim?`,
+      `${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)}. Pesanan ini SUDAH terkirim.`,
       'Omzet, stok air, pinjaman galon, dan hutang pelanggan dikembalikan.',
       manual
         ? 'Koreksi manual AKTIF: uang di kas/kurir/rekening TIDAK berubah otomatis. Setelah ini, tekan "Koreksi manual" pada pesanan itu untuk mencatat uang yang dikembalikan.'
         : 'Uang tunai, setoran kurir, dan rekening ikut dikoreksi otomatis.',
-      shift ? `PERHATIAN: pesanan ini ada di shift ${shift.kasir_nama || ''} yang sudah ditutup (${new Date(shift.waktu_tutup as string).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}). Rekap shift lama tidak berubah, tapi laporan dan kas berjalan ikut berubah.` : '',
-      '',
-      'Tulis alasan pembatalan:'
+      shift ? `PERHATIAN: pesanan ini ada di shift ${shift.kasir_nama || ''} yang sudah ditutup (${new Date(shift.waktu_tutup as string).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}). Rekap shift lama tidak berubah, tapi laporan dan kas berjalan ikut berubah.` : ''
     ].filter(x => x !== '').join('\n\n');
-    const alasan = window.prompt(peringatan, '');
+    const alasan = await mintaTeks({ judul: `Batalkan pesanan ${psn.no_nota}?`, isi: peringatan, label: 'Alasan pembatalan', wajib: 'Alasan pembatalan wajib diisi.', tombol: 'Batalkan pesanan', bahaya: true });
     if (alasan === null) return;
     if (!alasan.trim()) { alert('Alasan pembatalan wajib diisi.'); return; }
     try {
@@ -421,10 +421,8 @@ export default function OwnerDashboardPage() {
     }
   };
 
-  const handleBatalkanPesanan = (psn: Pesanan) => {
-    const alasan = window.prompt(`Batalkan penjualan ${psn.no_nota} (${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)})?
-
-Stok dan hutang akan dikembalikan. Tulis alasan pembatalan:`, '');
+  const handleBatalkanPesanan = async (psn: Pesanan) => {
+    const alasan = await mintaTeks({ judul: `Batalkan pesanan ${psn.no_nota}?`, isi: `${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)}. Stok dan hutang dikembalikan.`, label: 'Alasan pembatalan', wajib: 'Alasan pembatalan wajib diisi.', tombol: 'Batalkan pesanan', bahaya: true });
     if (alasan === null) return;
     if (!alasan.trim()) { alert('Alasan pembatalan wajib diisi.'); return; }
     try {
@@ -850,7 +848,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     if (totalPages <= 1) return null;
     return (
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '16px', flexWrap: 'wrap', gap: '8px' }}>
-        <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+        <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
           Halaman <strong style={{ color: 'var(--c-sky)' }}>{currentPage}</strong> dari <strong>{totalPages}</strong>
         </span>
         <div style={{ display: 'flex', gap: '6px' }}>
@@ -859,7 +857,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             onClick={() => onPageChange(Math.max(1, currentPage - 1))}
             disabled={currentPage === 1}
             className="btn btn-secondary btn-sm"
-            style={{ opacity: currentPage === 1 ? 0.5 : 1, padding: '4px 12px', fontSize: '0.8rem' }}
+            style={{ opacity: currentPage === 1 ? 0.5 : 1, padding: '4px 12px', fontSize: '0.85rem' }}
           >
             Sebelumnya
           </button>
@@ -868,7 +866,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             onClick={() => onPageChange(Math.min(totalPages, currentPage + 1))}
             disabled={currentPage === totalPages}
             className="btn btn-secondary btn-sm"
-            style={{ opacity: currentPage === totalPages ? 0.5 : 1, padding: '4px 12px', fontSize: '0.8rem' }}
+            style={{ opacity: currentPage === totalPages ? 0.5 : 1, padding: '4px 12px', fontSize: '0.85rem' }}
           >
             Berikutnya
           </button>
@@ -914,10 +912,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       <div className="glass-card animate-fade-in" style={{ padding: '24px', borderTop: '4px solid var(--c-red-strong)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
               <TrendingDown size={22} color="#f87171" /> Setoran Kas dan Audit Shift ({periode.toUpperCase()})
             </h3>
-            <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '2px' }}>
+            <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
               Rangkuman modal kas awal kasir, hasil setoran tunai, pengeluaran kas, serta audit selisih kas fisik.
             </p>
           </div>
@@ -931,34 +929,34 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '24px' }}>
           <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Modal Kas Laci Awal</span>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
               {AppStore.formatRupiah(totalModalAwalShift)}
             </h4>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Dari {closedShiftList.length} shift tutup</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Dari {closedShiftList.length} shift tutup</span>
           </div>
 
           <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total Tunai Masuk</span>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
               +{AppStore.formatRupiah(totalTunaiMasuk + totalPengembalianKasbon)}
             </h4>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Penjualan &amp; Kasbon Kembali</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Penjualan &amp; Kasbon Kembali</span>
           </div>
 
           <div style={{ background: 'rgba(239, 68, 68, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)' }}>Total Kas Keluar</span>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
               -{AppStore.formatRupiah(totalPengeluaranKeluar)}
             </h4>
-            <span style={{ fontSize: '0.7rem', color: 'var(--c-red-soft)' }}>Ongkir, Gaji, Kasbon, Air</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)' }}>Ongkir, Gaji, Kasbon, Air</span>
           </div>
 
           <div style={{ background: 'rgba(2, 132, 199, 0.15)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
             <span style={{ fontSize: '0.75rem', color: 'var(--c-blue-soft)' }}>Kas Fisik di Tangan (Aktual)</span>
-            <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
+            <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
               {AppStore.formatRupiah(hasClosedShift ? totalKasFisikAktualShift : kasBersihSetoranOwner)}
             </h4>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>Di-entry Kasir saat Tutup</span>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>Di-entry Kasir saat Tutup</span>
           </div>
 
           <div style={{ 
@@ -971,7 +969,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             <h4 style={{ fontSize: '1.25rem', fontWeight: 900, color: hasClosedShift && totalSelisihKasShift < 0 ? 'var(--c-red)' : hasClosedShift && totalSelisihKasShift > 0 ? 'var(--c-sky)' : 'var(--c-green)', marginTop: '4px' }}>
               {!hasClosedShift ? 'Belum Ada Tutup' : totalSelisihKasShift === 0 ? 'PAS (Rp 0)' : totalSelisihKasShift < 0 ? `-${AppStore.formatRupiah(Math.abs(totalSelisihKasShift))}` : `+${AppStore.formatRupiah(totalSelisihKasShift)}`}
             </h4>
-            <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>
+            <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
               {!hasClosedShift ? 'Shift kasir masih aktif' : totalSelisihKasShift === 0 ? 'Kas fisik 100% cocok' : totalSelisihKasShift < 0 ? 'Kurang Setor (Tekor)' : 'Lebih Setor (Surplus)'}
             </span>
           </div>
@@ -1035,13 +1033,13 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         </td>
                         <td style={{ padding: '10px', textAlign: 'center' }}>
                           {isShiftBuka ? (
-                            <span className="badge badge-primary" style={{ fontSize: '0.7rem' }}>SHIFT AKTIF</span>
+                            <span className="badge badge-primary" style={{ fontSize: '0.75rem' }}>SHIFT AKTIF</span>
                           ) : selisihShift === 0 ? (
-                            <span className="badge badge-success" style={{ fontSize: '0.7rem' }}>PAS (Rp 0)</span>
+                            <span className="badge badge-success" style={{ fontSize: '0.75rem' }}>PAS (Rp 0)</span>
                           ) : selisihShift < 0 ? (
-                            <span className="badge badge-danger" style={{ fontSize: '0.7rem' }}>Kurang {AppStore.formatRupiah(Math.abs(selisihShift))}</span>
+                            <span className="badge badge-danger" style={{ fontSize: '0.75rem' }}>Kurang {AppStore.formatRupiah(Math.abs(selisihShift))}</span>
                           ) : (
-                            <span className="badge badge-info" style={{ fontSize: '0.7rem' }}>Lebih +{AppStore.formatRupiah(selisihShift)}</span>
+                            <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>Lebih +{AppStore.formatRupiah(selisihShift)}</span>
                           )}
                         </td>
                         <td style={{ padding: '10px', textAlign: 'center', whiteSpace: 'nowrap' }}>
@@ -1055,13 +1053,13 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                                 type="button"
                                 className="btn btn-secondary btn-sm"
                                 onClick={() => lihatFoto(foto.id, { judul: `Meteran ${jenis} - ${s.kasir_nama || 'Kasir'}`, gambar: foto.gambar, info: `${formatTanggalJam(foto.waktu)}${meter !== undefined ? ` - tercatat ${meter.toLocaleString('id-ID')} Liter` : ''}` })}
-                                style={{ marginInline: '2px', fontSize: '0.72rem' }}
+                                style={{ marginInline: '2px', fontSize: '0.75rem' }}
                               >
                                 Foto {jenis}
                               </button>
                             );
                           })}
-                          {!fotoMeterList.some(f => f.shift_id === s.id) && <span style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>-</span>}
+                          {!fotoMeterList.some(f => f.shift_id === s.id) && <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>-</span>}
                         </td>
                       </tr>
                     );
@@ -1077,16 +1075,16 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <strong>{s.kasir_nama || 'Kasir'}</strong>
                       {isShiftBuka ? (
-                        <span className="badge badge-primary" style={{ fontSize: '0.7rem' }}>SHIFT AKTIF</span>
+                        <span className="badge badge-primary" style={{ fontSize: '0.75rem' }}>SHIFT AKTIF</span>
                       ) : selisihShift === 0 ? (
-                        <span className="badge badge-success" style={{ fontSize: '0.7rem' }}>PAS</span>
+                        <span className="badge badge-success" style={{ fontSize: '0.75rem' }}>PAS</span>
                       ) : selisihShift < 0 ? (
-                        <span className="badge badge-danger" style={{ fontSize: '0.7rem' }}>Kurang {AppStore.formatRupiah(Math.abs(selisihShift))}</span>
+                        <span className="badge badge-danger" style={{ fontSize: '0.75rem' }}>Kurang {AppStore.formatRupiah(Math.abs(selisihShift))}</span>
                       ) : (
-                        <span className="badge badge-info" style={{ fontSize: '0.7rem' }}>Lebih +{AppStore.formatRupiah(selisihShift)}</span>
+                        <span className="badge badge-info" style={{ fontSize: '0.75rem' }}>Lebih +{AppStore.formatRupiah(selisihShift)}</span>
                       )}
                     </div>
-                    <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                       {formatTanggalJam(s.waktu_buka)} sampai {s.waktu_tutup ? formatTanggalJam(s.waktu_tutup) : 'masih aktif'}
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 12px', marginTop: '8px', fontSize: '0.85rem' }}>
@@ -1129,11 +1127,11 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             <TrendingDown size={18} color="#f87171" /> Rincian Pengeluaran Kasir ({rincianTanggalDipilih ? `${rincianDari || 'awal'} s/d ${rincianSampai || 'sekarang'}` : periode.toUpperCase()})
           </h4>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '12px' }}>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
               Dari tanggal
               <input type="date" className="form-input" value={rincianDari} max={rincianSampai || undefined} onChange={(e) => { setRincianDari(e.target.value); setPengeluaranPage(1); }} style={{ minHeight: '44px' }} />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
               Sampai tanggal
               <input type="date" className="form-input" value={rincianSampai} min={rincianDari || undefined} onChange={(e) => { setRincianSampai(e.target.value); setPengeluaranPage(1); }} style={{ minHeight: '44px' }} />
             </label>
@@ -1142,7 +1140,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               <button type="button" className="btn btn-secondary btn-sm" style={{ minHeight: '44px' }} onClick={() => { setRincianDari(''); setRincianSampai(''); setPengeluaranPage(1); }}>Ikut periode di atas</button>
             )}
           </div>
-          <div role="status" style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '0.88rem', marginBottom: '10px', color: 'var(--text-2)' }}>
+          <div role="status" style={{ display: 'flex', gap: '14px', flexWrap: 'wrap', fontSize: '0.85rem', marginBottom: '10px', color: 'var(--text-2)' }}>
             <span>{pengeluaranRincian.length} catatan</span>
             <span>Uang keluar: <strong style={{ color: 'var(--c-red)' }}>{AppStore.formatRupiah(rincianTotalKeluar)}</strong></span>
             {rincianTotalMasuk > 0 && <span>Uang masuk (kasbon kembali): <strong style={{ color: 'var(--c-green)' }}>{AppStore.formatRupiah(rincianTotalMasuk)}</strong></span>}
@@ -1153,7 +1151,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', textAlign: 'left', background: 'var(--inset-60)' }}>
                     <th style={{ padding: '10px' }}>Tanggal &amp; Waktu</th>
@@ -1192,7 +1190,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                           )}
                         </td>
                         <td style={{ padding: '10px' }}>
-                          <span className={`badge ${isMasuk ? 'badge-success' : 'badge-secondary'}`} style={{ fontSize: '0.7rem' }}>
+                          <span className={`badge ${isMasuk ? 'badge-success' : 'badge-secondary'}`} style={{ fontSize: '0.75rem' }}>
                             {(item.kategori || 'lain_lain').replace('_', ' ').toUpperCase()}
                           </span>
                         </td>
@@ -1202,9 +1200,9 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         </td>
                         <td style={{ padding: '10px', textAlign: 'center' }}>
                           <button 
-                            onClick={() => {
+                            onClick={async () => {
                               const dampak = AppStore.infoBatalPengeluaran(item.id);
-                              const alasan = window.prompt(`Batalkan pengeluaran "${item.peruntukan}" sebesar ${AppStore.formatRupiah(item.nominal)}?\nUangnya dikembalikan ke hitungan kas.${dampak ? '\n\n' + dampak : ''}\n\nTulis alasan (mis. dobel atau salah catat):`, '');
+                              const alasan = await mintaTeks({ judul: `Batalkan pengeluaran "${item.peruntukan}"?`, isi: `Sebesar ${AppStore.formatRupiah(item.nominal)}. Uangnya dikembalikan ke hitungan kas.${dampak ? '\n\n' + dampak : ''}`, label: 'Alasan (mis. dobel atau salah catat)', tombol: 'Batalkan pengeluaran', bahaya: true });
                               if (alasan === null) return;
                               try {
                                 AppStore.batalkanPengeluaran(item.id, alasan);
@@ -1244,7 +1242,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       
       {/* Kepala halaman dan pilihan periode */}
       <div className="glass-card animate-fade-in" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
+        <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
           <LayoutDashboard size={26} color="#38bdf8" aria-hidden="true" /> {currentUser?.role === 'admin' ? 'Dashboard Admin' : 'Dashboard Owner'}
         </h1>
         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
@@ -1279,7 +1277,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 <h4 style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--text-strong)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   Stok air baku menipis ({currentStokAirBakuCalc.toLocaleString('id-ID')} Liter)
                 </h4>
-                <p style={{ fontSize: '0.82rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
                   Batas minimum {minStokAirBakuCalc.toLocaleString('id-ID')} L. Segera pesan tangki air baku.
                   {isWaterAlarmMuted && ' Suara dimatikan.'}
                   {isWaterAlarmSnoozed && ` Suara ditunda ${Math.max(1, Math.ceil((waterAlarmSnoozedUntil - nowTick) / (1000 * 60)))} menit.`}
@@ -1324,70 +1322,20 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         </div>
       )}
 
-      {/* SUB-TAB NAVIGATION BAR */}
-      <div className="glass-card animate-fade-in" style={{ padding: '8px 12px', background: 'var(--inset-80)', border: '1px solid var(--glass-border)' }}>
-        <div role="tablist" aria-label="Bagian dashboard" style={{ display: 'flex', gap: '8px', overflowX: 'auto', paddingBottom: '4px' }}>
-          <button
-            role="tab" aria-selected={activeTab === 'overview'} onClick={() => setActiveTab('overview')}
-            className={`btn btn-sm ${activeTab === 'overview' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontWeight: 700, fontSize: '0.88rem',
-              background: activeTab === 'overview' ? 'linear-gradient(135deg, var(--c-primary) 0%, var(--c-sky) 100%)' : undefined
-            }}
-          >
-            <LayoutDashboard size={18} aria-hidden="true" /> Ringkasan
-            {delayedPending.length > 0 && (
-              <span className="badge badge-danger" style={{ fontSize: '0.65rem', padding: '2px 6px' }}>{delayedPending.length}</span>
-            )}
+      {/* Tab bagian dashboard */}
+      <div role="tablist" aria-label="Bagian dashboard" className="glass-card tab-bar">
+        {([
+          ['overview', 'Ringkasan', LayoutDashboard, delayedPending.length, 'antaran terlambat'],
+          ['keuangan', 'Keuangan', DollarSign, 0, ''],
+          ['karyawan_piutang', 'Staf dan piutang', Users, pelangganBerhutang.length, 'pelanggan berhutang'],
+          ['pemeliharaan', 'Mesin dan servis', Wrench, 0, ''],
+          ['riwayat', 'Riwayat', FileText, 0, ''],
+        ] as const).map(([id, nama, Ikon, jumlah, ket]) => (
+          <button key={id} type="button" role="tab" aria-selected={activeTab === id} className="tab-tombol" onClick={() => setActiveTab(id)}>
+            <Ikon size={18} aria-hidden="true" /> {nama}
+            {jumlah > 0 && <span className="tab-angka" aria-label={`${jumlah} ${ket}`}>{jumlah}</span>}
           </button>
-
-          <button
-            role="tab" aria-selected={activeTab === 'keuangan'} onClick={() => setActiveTab('keuangan')}
-            className={`btn btn-sm ${activeTab === 'keuangan' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontWeight: 700, fontSize: '0.88rem',
-              background: activeTab === 'keuangan' ? 'linear-gradient(135deg, var(--c-green-strong) 0%, var(--c-green-deep) 100%)' : undefined
-            }}
-          >
-            <DollarSign size={18} aria-hidden="true" /> Keuangan
-          </button>
-
-          <button
-            role="tab" aria-selected={activeTab === 'karyawan_piutang'} onClick={() => setActiveTab('karyawan_piutang')}
-            className={`btn btn-sm ${activeTab === 'karyawan_piutang' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontWeight: 700, fontSize: '0.88rem',
-              background: activeTab === 'karyawan_piutang' ? 'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)' : undefined
-            }}
-          >
-            <Users size={18} aria-hidden="true" /> Staf dan Piutang
-            {pelangganBerhutang.length > 0 && (
-              <span className="badge badge-warning" style={{ fontSize: '0.65rem', padding: '2px 6px' }}>{pelangganBerhutang.length}</span>
-            )}
-          </button>
-
-          <button
-            role="tab" aria-selected={activeTab === 'pemeliharaan'} onClick={() => setActiveTab('pemeliharaan')}
-            className={`btn btn-sm ${activeTab === 'pemeliharaan' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontWeight: 700, fontSize: '0.88rem',
-              background: activeTab === 'pemeliharaan' ? 'linear-gradient(135deg, var(--c-amber-strong) 0%, #d97706 100%)' : undefined
-            }}
-          >
-            <Wrench size={18} aria-hidden="true" /> Mesin dan servis
-          </button>
-
-          <button
-            role="tab" aria-selected={activeTab === 'riwayat'} onClick={() => setActiveTab('riwayat')}
-            className={`btn btn-sm ${activeTab === 'riwayat' ? 'btn-primary' : 'btn-secondary'}`}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px', padding: '10px 16px', fontWeight: 700, fontSize: '0.88rem',
-              background: activeTab === 'riwayat' ? 'linear-gradient(135deg, #ec4899 0%, #be185d 100%)' : undefined
-            }}
-          >
-            <FileText size={18} aria-hidden="true" /> Riwayat ({filteredPesanan.length})
-          </button>
-        </div>
+        ))}
       </div>
 
       {/* TAB CONTENT 1: RINGKASAN & METERAN (OVERVIEW) */}
@@ -1398,7 +1346,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             <div className="glass-card" style={{ padding: '18px' }}>
               <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Omzet {periode === 'semua' ? 'seluruh waktu' : periode}</div>
               <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(totalOmzet)}</div>
-              <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                 {filteredPesanan.length} transaksi{targetOmzetCurrent > 0 ? ` - ${persenCapaianOmzet}% dari target ${AppStore.formatRupiah(targetOmzetCurrent)}` : ''}
               </div>
             </div>
@@ -1414,7 +1362,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               <div style={{ fontSize: '1.8rem', fontWeight: 800, color: isWaterStockCriticalCalc ? 'var(--c-red)' : 'var(--c-sky)', marginTop: '4px' }}>
                 {currentStokAirBakuCalc.toLocaleString('id-ID')} Liter
               </div>
-              <div style={{ fontSize: '0.82rem', color: isWaterStockCriticalCalc ? 'var(--c-red-soft)' : 'var(--text-muted)', marginTop: '2px' }}>
+              <div style={{ fontSize: '0.85rem', color: isWaterStockCriticalCalc ? 'var(--c-red-soft)' : 'var(--text-muted)', marginTop: '2px' }}>
                 Batas minimum {minStokAirBakuCalc.toLocaleString('id-ID')} L{isWaterStockCriticalCalc ? ' - segera pesan air baku' : ' - lihat meteran dan servis'}
               </div>
             </button>
@@ -1422,7 +1370,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
           {/* PERLU TINDAKAN: semua hal yang menunggu keputusan atau penanganan */}
           <section aria-labelledby="judul-tindakan">
-            <h2 id="judul-tindakan" style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>Perlu tindakan</h2>
+            <h2 id="judul-tindakan" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>Perlu tindakan</h2>
             {(() => {
               const setoranMenunggu = setoranOwnerList.filter(s => s.status === 'menunggu');
               const totalMenunggu = setoranMenunggu.reduce((acc, s) => acc + s.nominal, 0);
@@ -1456,7 +1404,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 <div
                   role="status"
                   style={{
-                    padding: '10px 14px', borderRadius: '12px', fontSize: '0.9rem',
+                    padding: '10px 14px', borderRadius: '12px', fontSize: '0.95rem',
                     background: adaButir ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
                     border: `1px solid ${adaButir ? 'rgba(251, 191, 36, 0.5)' : 'rgba(52, 211, 153, 0.4)'}`
                   }}
@@ -1473,21 +1421,21 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
           {/* IKHTISAR: angka utama dan hal yang perlu perhatian */}
           <section aria-labelledby="judul-ikhtisar">
-            <h2 id="judul-ikhtisar" style={{ fontSize: '1.05rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>
+            <h2 id="judul-ikhtisar" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>
               Uang dan antaran ({periode === 'semua' ? 'seluruh waktu' : periode})
             </h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
               <div className="glass-card" style={{ padding: '14px' }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Kas bersih</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>{AppStore.formatRupiah(kasBersihSetoranOwner)}</div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>Uang tunai masuk dikurangi pengeluaran (belum tentu laba)</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Kas bersih</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>{AppStore.formatRupiah(kasBersihSetoranOwner)}</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>Uang tunai masuk dikurangi pengeluaran (belum tentu laba)</div>
               </div>
 
               {currentUser?.role !== 'admin' && (
                 <div className="glass-card" style={{ padding: '14px' }}>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>{labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih'}</div>
-                  <div style={{ fontSize: '1.3rem', fontWeight: 800, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(labaBersih)}</div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>Margin {profitMarginPercent}% (penjualan terkirim dikurangi HPP air dan biaya)</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>{labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih'}</div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(labaBersih)}</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>Margin {profitMarginPercent}% (penjualan terkirim dikurangi HPP air dan biaya)</div>
                 </div>
               )}
 
@@ -1498,29 +1446,29 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 style={{ padding: '14px', textAlign: 'left', color: 'inherit', cursor: 'pointer', font: 'inherit' }}
                 aria-label={`Piutang pelanggan ${AppStore.formatRupiah(totalPiutangPelanggan)}, buka rincian`}
               >
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Piutang pelanggan</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: totalPiutangPelanggan > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Piutang pelanggan</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: totalPiutangPelanggan > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
                   {AppStore.formatRupiah(totalPiutangPelanggan)}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>{pelangganBerhutang.length} pelanggan{pelangganBerhutang[0] ? `, tagih ${pelangganBerhutang[0].nama} dulu` : ''}</div>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>{pelangganBerhutang.length} pelanggan{pelangganBerhutang[0] ? `, tagih ${pelangganBerhutang[0].nama} dulu` : ''}</div>
               </button>
 
               <div className="glass-card" style={{ padding: '14px', borderColor: delayedPending.length > 0 ? 'var(--c-red-strong)' : undefined }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Antaran belum terkirim</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: delayedPending.length > 0 ? 'var(--c-red)' : 'var(--text-main)', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Antaran belum terkirim</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: delayedPending.length > 0 ? 'var(--c-red)' : 'var(--text-main)', marginTop: '4px' }}>
                   {pendingDelivery.length} pesanan
                 </div>
-                <div style={{ fontSize: '0.78rem', color: delayedPending.length > 0 ? 'var(--c-red-soft)' : 'var(--text-muted)', marginTop: '2px' }}>
+                <div style={{ fontSize: '0.85rem', color: delayedPending.length > 0 ? 'var(--c-red-soft)' : 'var(--text-muted)', marginTop: '2px' }}>
                   {delayedPending.length > 0 ? `${delayedPending.length} terlambat` : 'Tidak ada yang terlambat'}
                 </div>
               </div>
 
               <div className="glass-card" style={{ padding: '14px', borderColor: totalUangDiKurir > 0 ? 'var(--c-amber)' : undefined }}>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 600 }}>Uang di kurir</div>
-                <div style={{ fontSize: '1.3rem', fontWeight: 800, color: totalUangDiKurir > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Uang di kurir</div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: totalUangDiKurir > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
                   {AppStore.formatRupiah(totalUangDiKurir)}
                 </div>
-                <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                   {kurirMembawaUang.length > 0
                     ? kurirMembawaUang.map(k => k.kurir_nama + ' ' + AppStore.formatRupiah(k.saldo)).join(' - ')
                     : 'Belum disetor: tidak ada'}
@@ -1534,15 +1482,15 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       {/* SECTION 2: Target Penjualan & Capaiannya */}
       <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-          <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
             <Target size={22} color="#10b981" /> Target Penjualan & Capaian ({periode.toUpperCase()})
           </h3>
           <button
             onClick={handleOpenEditTargetModal}
             className="btn btn-secondary btn-sm"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.8rem', borderColor: 'rgba(16, 185, 129, 0.5)', color: 'var(--c-green)', background: 'rgba(16, 185, 129, 0.1)' }}
+            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', borderColor: 'rgba(16, 185, 129, 0.5)', color: 'var(--c-green)', background: 'rgba(16, 185, 129, 0.1)' }}
           >
-            Edit Target Penjualan
+            Ubah target penjualan
           </button>
         </div>
 
@@ -1588,7 +1536,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       {/* SECTION PALING ATAS: Detail Pengiriman Pending (Belum Terkirim) */}
       <div className="glass-card animate-fade-in" style={{ padding: '24px', borderTop: '4px solid var(--c-amber)' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-          <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
+          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
             <Truck size={24} color="#fbbf24" /> Antaran Belum Terkirim
           </h3>
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -1622,12 +1570,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   <h4 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
                     Notifikasi Pesanan Belum Terkirim (&gt; {formatThresholdText(thresholdMins)})
                   </h4>
-                  <p style={{ fontSize: '0.8rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
+                  <p style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
                     {hasActiveAlarm 
                       ? 'Alarm pengingat berbunyi! Pilih aksi di bawah:' 
                       : delayedPending.every(p => isOrderMuted(p.id))
                         ? 'Alarm telah dimatikan (tidak akan bunyi lagi).'
-                        : `Suara alarm di-Snooze (${snoozeMins} Menit).`}
+                        : `Suara alarm ditunda ${snoozeMins} menit.`}
                   </p>
                 </div>
               </div>
@@ -1638,14 +1586,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   className="btn btn-secondary btn-sm"
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, background: 'rgba(239, 68, 68, 0.25)', border: '1px solid var(--c-red-strong)', color: 'var(--c-red-soft)', padding: '6px 12px' }}
                 >
-                  <BellOff size={14} /> Matikan Alarm (Permanen)
+                  <BellOff size={14} aria-hidden="true" /> Matikan semua alarm
                 </button>
                 <button 
                   onClick={handleSnoozeAll}
                   className="btn btn-warning btn-sm"
                   style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, background: 'var(--c-amber-strong)', color: 'var(--on-accent)', border: 'none', padding: '6px 12px' }}
                 >
-                  <Clock size={14} /> ⏰ Snooze Tunda ({snoozeMins}m)
+                  <Clock size={14} aria-hidden="true" /> Tunda {snoozeMins} menit
                 </button>
               </div>
             </div>
@@ -1654,14 +1602,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
         {pendingDelivery.length === 0 ? (
           <div style={{ padding: '24px', textAlign: 'center', background: 'var(--inset-50)', borderRadius: '12px', color: 'var(--c-green)', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            <CheckCircle size={20} /> Tidak ada pengiriman pending saat ini. Semua pesanan antar sudah terkirim lunas!
+            <CheckCircle size={20} aria-hidden="true" /> Semua pesanan antar sudah terkirim
           </div>
         ) : (
           <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', textAlign: 'left' }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', background: 'var(--inset-60)' }}>
-                  <th style={{ padding: '12px' }}>Jam Order</th>
+                  <th style={{ padding: '12px' }}>Jam pesan</th>
                   <th style={{ padding: '12px' }}>Jam Terkirim</th>
                   <th style={{ padding: '12px' }}>Durasi Menunggu</th>
                   <th style={{ padding: '12px' }}>No Nota &amp; Pelanggan</th>
@@ -1697,7 +1645,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                           {durInfo.formattedDurasi}
                         </span>
                         {durInfo.isTerlambat && (
-                          <span className="badge badge-danger" style={{ display: 'block', fontSize: '0.65rem', marginTop: '3px' }}>
+                          <span className="badge badge-danger" style={{ display: 'block', fontSize: '0.75rem', marginTop: '3px' }}>
                             &gt; {formatThresholdText(thresholdMins)}
                           </span>
                         )}
@@ -1714,14 +1662,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                       </td>
                       <td style={{ padding: '12px' }}>
                         <span className="badge badge-warning">
-                          {psn.status_pesanan.toUpperCase().replace('_', ' ')}
+                          {labelStatus(psn.status_pesanan)}
                         </span>
                       </td>
                       <td style={{ padding: '12px' }}>
                         {durInfo.isTerlambat ? (
                           <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
                             {isMuted ? (
-                              <span className="badge badge-secondary" style={{ fontSize: '0.7rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                              <span className="badge badge-secondary" style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
                                 <BellOff size={12} /> Dimatikan
                               </span>
                             ) : (
@@ -1736,8 +1684,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                             )}
 
                             {isSnoozed ? (
-                              <span className="badge badge-warning" style={{ fontSize: '0.7rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <Clock size={12} /> Snooze ({remainingSnooze}m)
+                              <span className="badge badge-warning" style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
+                                <Clock size={12} /> Ditunda {remainingSnooze} menit
                               </span>
                             ) : (
                               <button 
@@ -1746,7 +1694,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                                 style={{ background: 'var(--c-amber-strong)', color: 'var(--on-accent)', border: 'none', fontWeight: 700, fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
                                 title="Menunda alarm sementara"
                               >
-                                <Clock size={13} /> Snooze ({snoozeMins}m)
+                                <Clock size={13} /> Tunda {snoozeMins} menit
                               </button>
                             )}
                           </div>
@@ -1755,7 +1703,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         )}
                         <div style={{ marginTop: '6px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                           Pengantar: <strong style={{ color: psn.pengantar_id ? 'var(--text-main)' : 'var(--c-amber)' }}>{AppStore.namaPengantar(psn.pengantar_id)}</strong>
-                          <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: '6px', padding: '2px 8px', fontSize: '0.72rem' }} onClick={() => setGantiPsn(psn)}>Ganti pengantar</button>
+                          <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: '6px', padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => setGantiPsn(psn)}>Ganti pengantar</button>
                         </div>
                       </td>
                     </tr>
@@ -1776,14 +1724,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           {/* SECTION 3: Laporan Keuangan & Laba Rugi (Profit & Loss) */}
           {currentUser?.role !== 'admin' && (
             <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <PieChart size={22} color="#38bdf8" /> Laporan Keuangan &amp; Laba Rugi ({periode.toUpperCase()})
               </h3>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
                 <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block' }}>1. Pendapatan Penjualan (Kotor)</span>
-                  <h4 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block' }}>1. Pendapatan Penjualan (Kotor)</span>
+                  <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
                     {AppStore.formatRupiah(lr.omzetLaba)}
                   </h4>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Penjualan yang sudah terkirim atau selesai</span>
@@ -1792,8 +1740,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 </div>
 
                 <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block' }}>2. HPP Air Baku Terjual</span>
-                  <h4 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block' }}>2. HPP Air Baku Terjual</span>
+                  <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
                     -{AppStore.formatRupiah(totalHppAirTerjual)}
                   </h4>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
@@ -1802,18 +1750,18 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 </div>
 
                 <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', display: 'block' }}>3. Biaya Operasional Lainnya</span>
-                  <h4 style={{ fontSize: '1.3rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', display: 'block' }}>3. Biaya Operasional Lainnya</span>
+                  <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
                     -{AppStore.formatRupiah(totalBiayaOperasionalLainnya)}
                   </h4>
                   <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>BBM, Gaji, Komisi &amp; Operasional Kas</span>
-                  <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', display: 'block' }}>Tidak termasuk kasbon karyawan, pembelian air baku, pembayaran pinjaman, dan pembelian aset</span>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', display: 'block' }}>Tidak termasuk kasbon karyawan, pembelian air baku, pembayaran pinjaman, dan pembelian aset</span>
                   {lr.pembelianAset > 0 && <span style={{ fontSize: '0.75rem', color: 'var(--c-sky)', display: 'block' }}>Pembelian aset/peralatan (tidak dihitung): {AppStore.formatRupiah(lr.pembelianAset)}</span>}
                 </div>
 
                 <div style={{ background: 'linear-gradient(135deg, rgba(16, 185, 129, 0.2) 0%, rgba(2, 132, 199, 0.2) 100%)', padding: '16px', borderRadius: '12px', border: '2px solid var(--c-green)' }}>
-                  <span style={{ fontSize: '0.8rem', color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green-soft)', fontWeight: 700, display: 'block' }}>{labaBersih < 0 ? '4. RUGI BERSIH' : '4. LABA BERSIH (PROFIT)'}</span>
-                  <h4 style={{ fontSize: '1.4rem', fontWeight: 900, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
+                  <span style={{ fontSize: '0.85rem', color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green-soft)', fontWeight: 700, display: 'block' }}>{labaBersih < 0 ? '4. RUGI BERSIH' : '4. LABA BERSIH (PROFIT)'}</span>
+                  <h4 style={{ fontSize: '1.5rem', fontWeight: 900, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
                     {AppStore.formatRupiah(labaBersih)}
                   </h4>
                   <span style={{ fontSize: '0.75rem', color: 'var(--c-green)' }}>
@@ -1836,27 +1784,27 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid #8b5cf6' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Users size={22} color="#8b5cf6" /> Hak Keuangan dan Kasbon Karyawan / Kurir
                 </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '2px' }}>
-                  Monitoring Kasbon Staf, Talangan Depo, Ongkir Delivery Kurir Terjadi, dan Pembayaran Gaji Bulanan.
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
+                  Kasbon staf, uang staf yang dipakai depo, ongkir kurir, dan gaji bulanan.
                 </p>
               </div>
               <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (confirm('Bersihkan seluruh catatan riwayat transaksi pesanan & pengeluaran ongkir staf menjadi Rp 0?')) {
+                  onClick={async () => {
+                    if (await konfirmasi({ judul: 'Hapus semua riwayat transaksi?', isi: 'SEMUA pesanan, pengeluaran, setoran, shift, hutang toko, dan foto meteran dihapus permanen di semua HP. Hutang pelanggan dan galon pinjaman menjadi nol. Tindakan ini tidak bisa dibatalkan.', tombol: 'Hapus semua', bahaya: true })) {
                       AppStore.resetSelectedData({ pesanan: true, pengeluaran: true });
                       window.location.reload();
                     }
                   }}
                   className="btn btn-danger btn-sm"
                   style={{ padding: '6px 12px', fontSize: '0.75rem', display: 'inline-flex', alignItems: 'center', gap: '4px' }}
-                  title="Klik untuk mereset riwayat transaksi & ongkir staf menjadi Rp 0"
+                  title="Menghapus semua pesanan, pengeluaran, setoran, dan shift"
                 >
-                  <Trash2 size={13} /> Reset Ongkir Staf
+                  <Trash2 size={13} /> Hapus semua transaksi
                 </button>
                 <span className="badge badge-primary">{(pengaturan.karyawan_list || []).filter(k => !AppStore.penerimaSaja(k)).length} Staf Terdaftar</span>
               </div>
@@ -1877,44 +1825,44 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '12px', marginBottom: '18px' }}>
                   <div style={{ background: 'rgba(239, 68, 68, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(239, 68, 68, 0.3)' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)', fontWeight: 600 }}>Total Kasbon Staf Aktif</span>
-                    <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
+                    <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '4px' }}>
                       {AppStore.formatRupiah(totalKasbonAktifAll)}
                     </h4>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>Pinjaman/Kasbon belum lunas</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>Pinjaman/Kasbon belum lunas</span>
                   </div>
 
                   <div style={{ background: 'rgba(251, 191, 36, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(251, 191, 36, 0.3)' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--c-yellow-soft)', fontWeight: 600 }}>Hutang Toko Ke Staf (Talangan)</span>
-                    <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
+                    <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
                       {AppStore.formatRupiah(totalHutangTokoKeStaf)}
                     </h4>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>Depo belum bayar ke staf</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>Depo belum bayar ke staf</span>
                   </div>
 
                   <div style={{ background: 'rgba(56, 189, 248, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(56, 189, 248, 0.3)' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--c-sky-soft)', fontWeight: 600 }}>Ongkir Belum Terbayar</span>
-                    <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: totalOngkirBelumTerbayarAll > 0 ? 'var(--c-red)' : 'var(--c-sky)', marginTop: '4px' }}>
+                    <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: totalOngkirBelumTerbayarAll > 0 ? 'var(--c-red)' : 'var(--c-sky)', marginTop: '4px' }}>
                       {AppStore.formatRupiah(totalOngkirBelumTerbayarAll)}
                     </h4>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
                       Terjadi: {AppStore.formatRupiah(totalOngkirTerjadiAll)} | Dibayar: {AppStore.formatRupiah(totalOngkirTerbayarAll)}
                     </span>
                   </div>
 
                   <div style={{ background: 'rgba(2, 132, 199, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(2, 132, 199, 0.3)' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--c-sky-soft)', fontWeight: 600 }}>Gaji Belum Dibayar</span>
-                    <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: totalGajiBelumDibayarAll > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
+                    <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: totalGajiBelumDibayarAll > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
                       {AppStore.formatRupiah(totalGajiBelumDibayarAll)}
                     </h4>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>Jatuh tempo bulanan staf</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>Jatuh tempo bulanan staf</span>
                   </div>
 
                   <div style={{ background: 'rgba(16, 185, 129, 0.12)', padding: '14px', borderRadius: '12px', border: '1px solid rgba(16, 185, 129, 0.3)' }}>
                     <span style={{ fontSize: '0.75rem', color: 'var(--c-green-soft)', fontWeight: 600 }}>Uang Makan / Konsumsi</span>
-                    <h4 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
+                    <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>
                       {AppStore.formatRupiah(totalKonsumsiStaf)}
                     </h4>
-                    <span style={{ fontSize: '0.7rem', color: 'var(--text-2)' }}>Total pengeluaran makan staf</span>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>Total pengeluaran makan staf</span>
                   </div>
                 </div>
               );
@@ -1922,7 +1870,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
             {/* Tabel Rekap Financial Karyawan */}
             <div style={{ overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem', textAlign: 'left' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', textAlign: 'left' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', background: 'var(--inset-60)' }}>
                     <th style={{ padding: '10px' }}>Nama Staf &amp; Jabatan</th>
@@ -1951,33 +1899,33 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                             <UserCheck size={18} color="#38bdf8" aria-hidden="true" />
                             <div>
                               <div>{kary.nama}</div>
-                              <span style={{ fontSize: '0.72rem', color: 'var(--c-sky)', fontWeight: 400 }}>{kary.jabatan}</span>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--c-sky)', fontWeight: 400 }}>{kary.jabatan}</span>
                             </div>
                           </div>
                         </td>
                         <td style={{ padding: '10px', fontWeight: 800, color: sisaKasbonAktif > 0 ? 'var(--c-red)' : 'var(--text-muted)' }}>
                           {sisaKasbonAktif > 0 ? AppStore.formatRupiah(sisaKasbonAktif) : 'Rp 0'}
-                          {sisaKasbonAktif > 0 && <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--c-red-soft)', fontWeight: 400 }}>Belum lunas</span>}
+                          {sisaKasbonAktif > 0 && <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--c-red-soft)', fontWeight: 400 }}>Belum lunas</span>}
                         </td>
                         <td style={{ padding: '10px', fontWeight: 800, color: sisaHutangTokoKeKary > 0 ? 'var(--c-amber)' : 'var(--text-muted)' }}>
                           {sisaHutangTokoKeKary > 0 ? AppStore.formatRupiah(sisaHutangTokoKeKary) : 'Rp 0'}
-                          {sisaHutangTokoKeKary > 0 && <span style={{ display: 'block', fontSize: '0.68rem', color: 'var(--c-yellow-soft)', fontWeight: 400 }}>Talangan Depo</span>}
+                          {sisaHutangTokoKeKary > 0 && <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--c-yellow-soft)', fontWeight: 400 }}>Talangan Depo</span>}
                         </td>
                         <td style={{ padding: '10px', color: 'var(--c-sky)' }}>
                           <div style={{ fontWeight: 800, color: sisaOngkirBelumTerbayar > 0 ? 'var(--c-red)' : 'var(--c-green)' }}>
                             {AppStore.formatRupiah(sisaOngkirBelumTerbayar)} {sisaOngkirBelumTerbayar > 0 ? '(Belum Dibayar)' : '(Lunas)'}
                           </div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                             Terjadi: {AppStore.formatRupiah(totalOngkirOrderTerjadi)} ({totalGalonDiantar} Galon) | Dibayar: {AppStore.formatRupiah(totalOngkirKasKeluar)}
                           </div>
                         </td>
                         <td style={{ padding: '10px', color: 'var(--c-green)' }}>
                           <div style={{ fontWeight: 700 }}>{AppStore.formatRupiah(totalKonsumsiKasKeluar)}</div>
-                          <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>{AppStore.formatRupiah(kary.uang_makan_per_hari || 0)}/hari</div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{AppStore.formatRupiah(kary.uang_makan_per_hari || 0)}/hari</div>
                         </td>
                         <td style={{ padding: '10px', color: 'var(--text-2)' }}>
                           <div style={{ fontWeight: 700 }}>{AppStore.formatRupiah(kary.gaji_basic)}</div>
-                          <div style={{ fontSize: '0.72rem', color: !item.isSudahJatuhTempo ? 'var(--c-amber)' : sisaGajiBelumDibayar > 0 ? (item.totalGajiPaid > 0 ? 'var(--c-amber-strong)' : 'var(--c-red)') : 'var(--c-green)', fontWeight: 600 }}>
+                          <div style={{ fontSize: '0.75rem', color: !item.isSudahJatuhTempo ? 'var(--c-amber)' : sisaGajiBelumDibayar > 0 ? (item.totalGajiPaid > 0 ? 'var(--c-amber-strong)' : 'var(--c-red)') : 'var(--c-green)', fontWeight: 600 }}>
                             {!item.isSudahJatuhTempo 
                               ? `Belum Jatuh Tempo (Tgl ${item.dueDay})` 
                               : sisaGajiBelumDibayar > 0 
@@ -1988,7 +1936,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                             }
                           </div>
                           {item.totalGajiPaid > 0 && sisaGajiBelumDibayar > 0 && (
-                            <div style={{ fontSize: '0.68rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                               Terbayar: {AppStore.formatRupiah(item.totalGajiPaid)}
                             </div>
                           )}
@@ -2014,7 +1962,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               type="button" 
                               onClick={() => setSelectedDetailKaryawan(item)}
                               className="btn btn-secondary btn-sm"
-                              style={{ padding: '4px 6px', fontSize: '0.72rem', gap: '3px' }}
+                              style={{ padding: '4px 6px', fontSize: '0.75rem', gap: '3px' }}
                               title="Lihat Rincian Kartu Hutang Piutang Karyawan"
                             >
                               <Eye size={12} /> Rincian
@@ -2026,11 +1974,11 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               className="btn btn-primary btn-sm"
                               style={{ 
                                 padding: '4px 6px', 
-                                fontSize: '0.72rem', 
+                                fontSize: '0.75rem', 
                                 gap: '3px',
                                 opacity: sisaGajiBelumDibayar <= 0 ? 0.45 : 1,
                                 cursor: sisaGajiBelumDibayar <= 0 ? 'not-allowed' : 'pointer',
-                                background: sisaGajiBelumDibayar <= 0 ? 'rgba(2, 132, 199, 0.4)' : !item.isSudahJatuhTempo ? 'var(--c-amber-strong)' : 'var(--c-primary)'
+                                background: sisaGajiBelumDibayar <= 0 ? 'rgba(2, 132, 199, 0.4)' : !item.isSudahJatuhTempo ? '#b45309' : 'var(--c-primary)'
                               }}
                               title={sisaGajiBelumDibayar <= 0 ? 'Gaji bulan ini sudah lunas' : !item.isSudahJatuhTempo ? `Bayar Gaji Awal (Jatuh tempo Tgl ${item.dueDay})` : `Proses Bayar Gaji Bulanan (Sisa: ${AppStore.formatRupiah(sisaGajiBelumDibayar)})`}
                             >
@@ -2044,7 +1992,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               type="button" 
                               onClick={() => handleOpenBayarOngkirModal(item, 'ongkir')}
                               className="btn btn-success btn-sm"
-                              style={{ padding: '4px 6px', fontSize: '0.72rem', gap: '3px' }}
+                              style={{ padding: '4px 6px', fontSize: '0.75rem', gap: '3px' }}
                               title="Proses Bayar Ongkir / Komisi Kurir"
                             >
                               Bayar Ongkir
@@ -2053,7 +2001,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               type="button" 
                               onClick={() => handleOpenBayarOngkirModal(item, 'konsumsi')}
                               className="btn btn-warning btn-sm"
-                              style={{ padding: '4px 6px', fontSize: '0.72rem', gap: '3px' }}
+                              style={{ padding: '4px 6px', fontSize: '0.75rem', gap: '3px' }}
                               title="Proses Bayar Uang Makan / Konsumsi Staf"
                             >
                               Uang Makan
@@ -2062,7 +2010,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                               type="button" 
                               onClick={() => handleOpenBayarOngkirModal(item, sisaKasbonAktif > 0 ? 'pengembalian_kasbon' : 'kasbon')}
                               className="btn btn-danger btn-sm"
-                              style={{ padding: '4px 6px', fontSize: '0.72rem', gap: '3px' }}
+                              style={{ padding: '4px 6px', fontSize: '0.75rem', gap: '3px' }}
                               title={sisaKasbonAktif > 0 ? "Pelunasan Kasbon Staf" : "Beri Pinjaman Kasbon"}
                             >
                               {sisaKasbonAktif > 0 ? 'Pelunasan Kasbon' : 'Kasbon'}
@@ -2081,7 +2029,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-red-strong)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Users size={22} color="#f87171" /> Piutang Pelanggan (Tagihan Menunggak)
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -2096,12 +2044,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             </div>
 
             {pelangganBerhutang.length === 0 ? (
-              <div style={{ padding: '16px', textAlign: 'center', background: 'var(--inset-50)', borderRadius: '12px', color: 'var(--c-green)', fontSize: '0.9rem' }}>
+              <div style={{ padding: '16px', textAlign: 'center', background: 'var(--inset-50)', borderRadius: '12px', color: 'var(--c-green)', fontSize: '0.95rem' }}>
                 Tidak ada piutang pelanggan saat ini. Semua tagihan sudah lunas!
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', textAlign: 'left' }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', background: 'var(--inset-60)' }}>
                       <th style={{ padding: '12px' }}>Nama Pelanggan / Toko</th>
@@ -2132,7 +2080,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                           <td style={{ padding: '12px', color: 'var(--text-muted)' }}>{AppStore.formatRupiah(limit)}</td>
                           <td style={{ padding: '12px', fontWeight: 800, color: isOverLimit ? 'var(--c-red-strong)' : 'var(--c-red)' }}>
                             {AppStore.formatRupiah(hutang)}
-                            {isOverLimit && <span style={{ display: 'block', fontSize: '0.7rem', color: 'var(--c-red-strong)' }}>Melebihi Limit!</span>}
+                            {isOverLimit && <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--c-red-strong)' }}>Melebihi Limit!</span>}
                           </td>
                           <td style={{ padding: '12px' }}>
                             {phone && phone !== '-' ? (
@@ -2162,7 +2110,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-amber)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
               <div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <Package size={22} color="#fbbf24" /> Daftar Peminjam Galon Aktif
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
@@ -2177,12 +2125,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             </div>
 
             {((pesananList || []).length === 0 ? [] : (pengaturan.galon_pinjaman_pelanggan || [])).length === 0 ? (
-              <div style={{ padding: '16px', textAlign: 'center', background: 'var(--inset-50)', borderRadius: '12px', color: 'var(--c-green)', fontSize: '0.9rem' }}>
+              <div style={{ padding: '16px', textAlign: 'center', background: 'var(--inset-50)', borderRadius: '12px', color: 'var(--c-green)', fontSize: '0.95rem' }}>
                 Tidak ada galon yang sedang dipinjamkan saat ini. Semua galon ada di lokasi depo!
               </div>
             ) : (
               <div style={{ overflowX: 'auto' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', textAlign: 'left' }}>
                   <thead>
                     <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', background: 'var(--inset-60)' }}>
                       <th style={{ padding: '12px' }}>Nama Pelanggan / Reseller</th>
@@ -2200,10 +2148,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         <tr key={item.id || idx} style={{ borderBottom: '1px solid var(--w-6)' }}>
                           <td style={{ padding: '12px', fontWeight: 700, color: 'var(--text-main)' }}>
                             {item.nama_pelanggan}
-                            {kontak && <span className="badge badge-primary" style={{ marginLeft: '8px', fontSize: '0.7rem' }}>{kontak.tipe}</span>}
+                            {kontak && <span className="badge badge-primary" style={{ marginLeft: '8px', fontSize: '0.75rem' }}>{kontak.tipe}</span>}
                           </td>
                           <td style={{ padding: '12px' }}>
-                            <span className="badge badge-warning" style={{ fontSize: '0.9rem', fontWeight: 800 }}>
+                            <span className="badge badge-warning" style={{ fontSize: '0.95rem', fontWeight: 800 }}>
                               {item.jumlah_galon} Galon
                             </span>
                           </td>
@@ -2247,10 +2195,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         <div className="glass-card animate-fade-in" style={{ padding: '20px', borderLeft: '4px solid var(--c-sky)', background: 'rgba(2, 132, 199, 0.1)' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
             <div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Droplets size={22} color="#38bdf8" /> Meteran Air dan Stok Air Baku Depo
               </h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '2px' }}>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
                 Otomatis bertambah dari Pengisian Tangki Air Baku (+Liter) &amp; Otomatis berkurang saat ada Penjualan POS Kasir (-Liter).
               </p>
             </div>
@@ -2284,7 +2232,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             {/* Card 1: Stok Air Baku */}
             <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>STOK AIR BAKU TANGKI DEPO</span>
-              <h4 style={{ fontSize: '1.35rem', fontWeight: 800, color: (pengaturan.stok_air_baku_saat_ini || 0) <= (pengaturan.min_stok_air_baku_liter ?? 2000) ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
+              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: (pengaturan.stok_air_baku_saat_ini || 0) <= (pengaturan.min_stok_air_baku_liter ?? 2000) ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
                 {(pengaturan.stok_air_baku_saat_ini ?? 0).toLocaleString('id-ID')} Liter
               </h4>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Min Target: {(pengaturan.min_stok_air_baku_liter ?? 2000).toLocaleString('id-ID')} Liter</span>
@@ -2293,7 +2241,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             {/* Card 2: Meter Depo Hitung Otomatis */}
             <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--c-blue-soft)', fontWeight: 600 }}>METER DEPO HITUNG OTOMATIS</span>
-              <h4 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
+              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
                 {meterDepoHitungOtomatis.toLocaleString('id-ID')} Liter
               </h4>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
@@ -2304,7 +2252,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             {/* Card 3: Meter Depo Entry Tutup Kasir */}
             <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', fontWeight: 600 }}>METER ENTRY TUTUP KASIR</span>
-              <h4 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
+              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
                 {hasMeterEntryKasir ? `${meterDepoEntryKasir!.toLocaleString('id-ID')} Liter` : '0 Liter'}
               </h4>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
@@ -2316,7 +2264,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>SELISIH METERAN DEPO</span>
               <h4 style={{
-                fontSize: '1.35rem', fontWeight: 800, marginTop: '4px',
+                fontSize: '1.25rem', fontWeight: 800, marginTop: '4px',
                 color: !hasMeterEntryKasir ? 'var(--text-muted)' : selisihMeterAirDepo === 0 ? 'var(--c-green)' : selisihMeterAirDepo > 0 ? 'var(--c-sky)' : 'var(--c-red)'
               }}>
                 {!hasMeterEntryKasir 
@@ -2341,7 +2289,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             {/* Card 5: Air Terkuras */}
             <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>AIR TERKURAS ({periode.toUpperCase()})</span>
-              <h4 style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
+              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
                 {totalLiterTerjual.toLocaleString('id-ID')} Liter
               </h4>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total produk air terisi</span>
@@ -2358,7 +2306,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <AlertTriangle size={20} color={isAirBakuMenipis ? '#ef4444' : '#fbbf24'} /> Servis Mesin dan Air Baku Depo
               </h3>
-              <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                 Total Produksi Sejak Awal: <strong>{literSejakAwal.toLocaleString('id-ID')} Liter</strong>
               </span>
             </div>
@@ -2409,7 +2357,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                         </span>
                       </div>
 
-                      <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                         {komp.keterangan || 'Pemeliharaan berkala'}
                       </p>
 
@@ -2451,10 +2399,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   <HistoryIcon size={22} color="#38bdf8" /> Riwayat Transaksi POS Terakhir ({periode.toUpperCase()})
                 </h3>
-                <p style={{ color: 'var(--text-muted)', fontSize: '0.82rem', marginTop: '2px' }}>
+                <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
                   Semua transaksi pada periode ini, termasuk yang sudah terkirim, selesai di tempat, dan dibatalkan. Antaran yang belum terkirim ada di kotak "Antaran belum terkirim" (semua hari).
                 </p>
                 <div role="group" aria-label="Saring status" style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
@@ -2490,14 +2438,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             ) : (
               <>
                 <div style={{ overflowX: 'auto' }}>
-                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.9rem', textAlign: 'left' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', textAlign: 'left' }}>
                     <thead>
                       <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', background: 'var(--inset-60)' }}>
-                        <th style={{ padding: '12px' }}>Jam Order</th>
+                        <th style={{ padding: '12px' }}>Jam pesan</th>
                         <th style={{ padding: '12px' }}>Jam Terkirim</th>
                         <th style={{ padding: '12px' }}>Total Durasi</th>
                         <th style={{ padding: '12px' }}>No Nota</th>
-                        <th style={{ padding: '12px' }}>Pengorder / Pelanggan</th>
+                        <th style={{ padding: '12px' }}>Pelanggan</th>
                         <th style={{ padding: '12px' }}>Produk &amp; Jumlah</th>
                         <th style={{ padding: '12px' }}>Total</th>
                         <th style={{ padding: '12px' }}>Status Bayar</th>
@@ -2529,18 +2477,18 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                             <td style={{ padding: '12px', fontWeight: 700, color: 'var(--c-green)' }}>{AppStore.formatRupiah(psn.total_akhir)}</td>
                             <td style={{ padding: '12px' }}>
                               <span className={`badge ${psn.status_pembayaran === 'lunas' ? 'badge-success' : 'badge-danger'}`}>
-                                {psn.status_pembayaran}
+                                {psn.status_pembayaran.replace('_', ' ')}
                               </span>
                             </td>
                             <td style={{ padding: '12px' }}>
                               <span className={`badge ${psn.status_pesanan === 'terkirim' || psn.status_pesanan === 'selesai' ? 'badge-success' : 'badge-warning'}`}>
-                                {psn.status_pesanan}
+                                {labelStatus(psn.status_pesanan)}
                               </span>
                             </td>
                             <td style={{ padding: '12px', whiteSpace: 'nowrap' }}>
                               {(psn.status_pesanan === 'pending' || psn.status_pesanan === 'dijadwalkan' || psn.status_pesanan === 'dalam_perjalanan') && (
                                 <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)', fontSize: '0.75rem', padding: '4px 8px' }} onClick={() => handleBatalkanPesanan(psn)}>
-                                  Cancel order
+                                  Batalkan pesanan
                                 </button>
                               )}
                               {(psn.status_pesanan === 'terkirim' || psn.status_pesanan === 'selesai') && psn.tipe_transaksi !== 'pelunasan_hutang' && (
@@ -2554,7 +2502,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                                 </button>
                               )}
                               {psn.status_pesanan === 'batal' && psn.batal_info && (
-                                <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                                <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                                   Dibatalkan {psn.batal_info.oleh}: {psn.batal_info.alasan}
                                   {(psn.batal_info.koreksi_dicatat || 0) > 0 ? `. Dikoreksi ${AppStore.formatRupiah(psn.batal_info.koreksi_dicatat || 0)}` : ''}
                                 </div>
@@ -2580,7 +2528,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
       {/* Modal Detail Rekap Keuangan Staf */}
       {selectedDetailKaryawan && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10005, padding: '16px', overflowY: 'auto'
@@ -2591,10 +2539,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
               <div>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                   Kartu Rincian Hutang Piutang: {selectedDetailKaryawan.kary.nama}
                 </h3>
-                <span style={{ fontSize: '0.8rem', color: 'var(--c-sky)', fontWeight: 600 }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--c-sky)', fontWeight: 600 }}>
                   Jabatan: {selectedDetailKaryawan.kary.jabatan} | Jatuh Tempo Gaji: Tgl {selectedDetailKaryawan.kary.tanggal_jatuh_tempo_gaji || 25} Setiap Bulan
                 </span>
               </div>
@@ -2617,19 +2565,19 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             {/* Summary Cards Modal */}
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '10px', marginBottom: '16px' }}>
               <div style={{ background: 'rgba(239, 68, 68, 0.15)', padding: '12px', borderRadius: '10px', border: '1px solid var(--c-red-strong)' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--c-red-soft)' }}>Sisa Kasbon (Staf Hutang)</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--c-red-soft)' }}>Sisa Kasbon (Staf Hutang)</span>
                 <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--c-red)', marginTop: '2px' }}>
                   {AppStore.formatRupiah(selectedDetailKaryawan.sisaKasbonAktif)}
                 </div>
               </div>
               <div style={{ background: 'rgba(251, 191, 36, 0.15)', padding: '12px', borderRadius: '10px', border: '1px solid var(--c-amber)' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--c-yellow-soft)' }}>Hutang Depo (Talangan)</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--c-yellow-soft)' }}>Hutang Depo (Talangan)</span>
                 <div style={{ fontSize: '1rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '2px' }}>
                   {AppStore.formatRupiah(selectedDetailKaryawan.sisaHutangTokoKeKary)}
                 </div>
               </div>
               <div style={{ background: 'rgba(56, 189, 248, 0.15)', padding: '12px', borderRadius: '10px', border: '1px solid var(--c-sky)' }}>
-                <span style={{ fontSize: '0.72rem', color: 'var(--c-sky-soft)' }}>Ongkir Belum Dibayar</span>
+                <span style={{ fontSize: '0.75rem', color: 'var(--c-sky-soft)' }}>Ongkir Belum Dibayar</span>
                 <div style={{ fontSize: '1rem', fontWeight: 800, color: selectedDetailKaryawan.sisaOngkirBelumTerbayar > 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '2px' }}>
                   {AppStore.formatRupiah(selectedDetailKaryawan.sisaOngkirBelumTerbayar)}
                 </div>
@@ -2641,18 +2589,18 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               background: 'linear-gradient(135deg, var(--inset-90) 0%, var(--inset-90) 100%)',
               border: '2px dashed var(--c-sky)', borderRadius: '12px', padding: '16px', marginBottom: '16px'
             }}>
-              <h4 style={{ fontSize: '0.9rem', fontWeight: 800, color: 'var(--c-sky)', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <h4 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--c-sky)', marginBottom: '8px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <span>RINGKASAN LEGER HAK &amp; KEWAJIBAN</span>
                 <span>{selectedDetailKaryawan.kary.nama}</span>
               </h4>
               
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.82rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                   <span style={{ color: 'var(--text-2)' }}>+ Gaji Basic Bulanan:</span>
                   <strong style={{ color: 'var(--c-green)' }}>{AppStore.formatRupiah(selectedDetailKaryawan.kary.gaji_basic || 0)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ color: 'var(--text-2)' }}>+ Sisa Ongkir Delivery Belum Dibayar:</span>
+                  <span style={{ color: 'var(--text-2)' }}>+ Sisa ongkir antar belum dibayar:</span>
                   <strong style={{ color: 'var(--c-sky)' }}>{AppStore.formatRupiah(selectedDetailKaryawan.sisaOngkirBelumTerbayar)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -2668,7 +2616,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   <strong style={{ color: 'var(--c-red)' }}>-{AppStore.formatRupiah(selectedDetailKaryawan.sisaKasbonAktif)}</strong>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '2px solid var(--w-15)', paddingTop: '8px', marginTop: '4px' }}>
-                  <strong style={{ color: 'var(--text-main)', fontSize: '0.9rem' }}>NET REKAPITULASI KEUANGAN:</strong>
+                  <strong style={{ color: 'var(--text-main)', fontSize: '0.95rem' }}>NET REKAPITULASI KEUANGAN:</strong>
                   {selectedDetailKaryawan.netPosisi > 0 ? (
                     <span className="badge badge-warning" style={{ fontSize: '0.85rem', padding: '6px 12px' }}>
                       DEPO HARUS BAYAR {AppStore.formatRupiah(selectedDetailKaryawan.netPosisi)}
@@ -2699,12 +2647,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     type="button" 
                     onClick={() => handleOpenBayarOngkirModal(selectedDetailKaryawan, selectedDetailKaryawan.sisaKasbonAktif > 0 ? 'pengembalian_kasbon' : 'kasbon')} 
                     className="btn btn-danger btn-sm"
-                    style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                    style={{ fontSize: '0.75rem', padding: '3px 8px' }}
                   >
                     {selectedDetailKaryawan.sisaKasbonAktif > 0 ? 'Pelunasan Kasbon' : '+ Beri Kasbon'}
                   </button>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: selectedDetailKaryawan.sisaKasbonAktif > 0 ? 'var(--c-red)' : 'var(--c-green)', fontWeight: 700 }}>
+                <div style={{ fontSize: '0.85rem', color: selectedDetailKaryawan.sisaKasbonAktif > 0 ? 'var(--c-red)' : 'var(--c-green)', fontWeight: 700 }}>
                   Sisa Kasbon Belum Lunas: {AppStore.formatRupiah(selectedDetailKaryawan.sisaKasbonAktif)}
                 </div>
               </div>
@@ -2713,24 +2661,24 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '10px', border: '1px solid var(--glass-border)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
                   <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>
-                    Hak Ongkir Kurir / Delivery
+                    Hak ongkir kurir
                   </h4>
                   <button 
                     type="button" 
                     onClick={() => handleOpenBayarOngkirModal(selectedDetailKaryawan, 'ongkir')} 
                     className="btn btn-success btn-sm"
-                    style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                    style={{ fontSize: '0.75rem', padding: '3px 8px' }}
                   >
                     + Bayar Ongkir Kurir
                   </button>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-2)' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-2)' }}>
                   Total Ongkir Hak Staf Dari Pesanan: <strong>{AppStore.formatRupiah(selectedDetailKaryawan.totalOngkirOrderTerjadi)} ({selectedDetailKaryawan.totalGalonDiantar} Galon)</strong>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--c-green)', marginTop: '2px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--c-green)', marginTop: '2px' }}>
                   Ongkir Sudah Dibayarkan Depo: <strong>{AppStore.formatRupiah(selectedDetailKaryawan.totalOngkirKasKeluar)}</strong>
                 </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: selectedDetailKaryawan.sisaOngkirBelumTerbayar > 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: selectedDetailKaryawan.sisaOngkirBelumTerbayar > 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
                   Sisa Ongkir Belum Dibayar: {AppStore.formatRupiah(selectedDetailKaryawan.sisaOngkirBelumTerbayar)}
                 </div>
               </div>
@@ -2745,15 +2693,15 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     type="button" 
                     onClick={() => handleOpenBayarOngkirModal(selectedDetailKaryawan, 'konsumsi')} 
                     className="btn btn-warning btn-sm"
-                    style={{ fontSize: '0.7rem', padding: '3px 8px' }}
+                    style={{ fontSize: '0.75rem', padding: '3px 8px' }}
                   >
                     + Bayar Uang Makan
                   </button>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-2)' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-2)' }}>
                   Tarif Uang Makan Harian: <strong>{AppStore.formatRupiah(selectedDetailKaryawan.kary.uang_makan_per_hari || 0)} / hari</strong>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--c-green)', fontWeight: 700, marginTop: '4px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--c-green)', fontWeight: 700, marginTop: '4px' }}>
                   Total Pengeluaran Makan Dicatat: {AppStore.formatRupiah(selectedDetailKaryawan.totalKonsumsiKasKeluar)}
                 </div>
               </div>
@@ -2770,7 +2718,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     onClick={() => handleOpenBayarOngkirModal(selectedDetailKaryawan, 'gaji')} 
                     className="btn btn-primary btn-sm"
                     style={{ 
-                      fontSize: '0.7rem', 
+                      fontSize: '0.75rem', 
                       padding: '3px 8px',
                       opacity: (!selectedDetailKaryawan.isSudahJatuhTempo || selectedDetailKaryawan.sisaGajiBelumDibayar <= 0) ? 0.45 : 1,
                       cursor: (!selectedDetailKaryawan.isSudahJatuhTempo || selectedDetailKaryawan.sisaGajiBelumDibayar <= 0) ? 'not-allowed' : 'pointer',
@@ -2781,10 +2729,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     {!selectedDetailKaryawan.isSudahJatuhTempo ? `Belum Waktunya (Tgl ${selectedDetailKaryawan.dueDay})` : 'Bayar Gaji'}
                   </button>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-2)', marginBottom: '4px' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-2)', marginBottom: '4px' }}>
                   Gaji Basic Bulanan: <strong>{AppStore.formatRupiah(selectedDetailKaryawan.kary.gaji_basic || 0)}</strong>
                 </div>
-                <div style={{ fontSize: '0.82rem', fontWeight: 700, color: !selectedDetailKaryawan.isSudahJatuhTempo ? 'var(--c-amber)' : selectedDetailKaryawan.sisaGajiBelumDibayar > 0 ? 'var(--c-red)' : 'var(--c-green)' }}>
+                <div style={{ fontSize: '0.85rem', fontWeight: 700, color: !selectedDetailKaryawan.isSudahJatuhTempo ? 'var(--c-amber)' : selectedDetailKaryawan.sisaGajiBelumDibayar > 0 ? 'var(--c-red)' : 'var(--c-green)' }}>
                   {!selectedDetailKaryawan.isSudahJatuhTempo
                     ? `Belum Jatuh Tempo (Gaji baru keluar mulai tanggal ${selectedDetailKaryawan.dueDay} setiap bulannya)`
                     : selectedDetailKaryawan.sisaGajiBelumDibayar > 0 
@@ -2810,7 +2758,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
       {/* Modal Popup Process Payment Hak Staf / Ongkir */}
       {showBayarHakModal && targetKaryawanBayar && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10006, padding: '16px', overflowY: 'auto'
@@ -2820,7 +2768,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             border: '2px solid var(--c-green-strong)', boxShadow: '0 25px 50px -12px rgba(16, 185, 129, 0.3)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Banknote size={22} color="#34d399" /> Entry Pembayaran Hak Staf / Kurir
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowBayarHakModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
@@ -2830,7 +2778,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
             <div style={{
               background: 'rgba(16, 185, 129, 0.12)', border: '1px solid var(--c-green)',
-              borderRadius: '10px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.82rem', color: 'var(--c-green-soft)'
+              borderRadius: '10px', padding: '10px 14px', marginBottom: '16px', fontSize: '0.85rem', color: 'var(--c-green-soft)'
             }}>
               {kategoriBayarStaf === 'pengembalian_kasbon' ? (
                 <><strong>KAS MASUK (+):</strong> Pengembalian kasbon dari <strong>{targetKaryawanBayar.kary.nama}</strong>. Sisa kasbon aktifnya akan berkurang.</>
@@ -2855,7 +2803,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     setKategoriBayarStaf(kat);
                     if (kat === 'ongkir') {
                       setNominalBayarStaf(targetKaryawanBayar.sisaOngkirBelumTerbayar || targetKaryawanBayar.totalOngkirOrderTerjadi || 0);
-                      setPeruntukanBayarStaf(`Pembayaran Ongkir Delivery - ${targetKaryawanBayar.kary.nama}`);
+                      setPeruntukanBayarStaf(`Pembayaran ongkir antar - ${targetKaryawanBayar.kary.nama}`);
                     } else if (kat === 'gaji') {
                       setNominalBayarStaf(targetKaryawanBayar.kary.gaji_basic || 0);
                       setPeruntukanBayarStaf(`Pembayaran Gaji Bulan Ini - ${targetKaryawanBayar.kary.nama}`);
@@ -2866,7 +2814,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   }} 
                   className="form-select"
                 >
-                  <option value="ongkir">Ongkir / Transportasi Delivery</option>
+                  <option value="ongkir">Ongkir / transportasi antar</option>
                   <option value="gaji">Pembayaran Gaji Karyawan</option>
                   <option value="konsumsi">Konsumsi / Uang Makan Staf</option>
                 </select>
@@ -2936,7 +2884,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                     {AppStore.getRekening().filter(r => r.aktif).map(r => <option key={r.id} value={r.id}>{r.nama}</option>)}
                   </select>
                 )}
-                <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
                   {sumberBayarStaf === 'laci'
                     ? 'Uang diambil dari laci kasir, jadi mengurangi uang laci.'
                     : sumberBayarStaf === 'rekening'
@@ -2984,15 +2932,15 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
       {/* MODAL EDIT TARGET PENJUALAN */}
       {showEditTargetModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'var(--overlay)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '20px', overflowY: 'auto'
         }}>
           <div className="glass-card animate-fade-in" style={{ margin: 'auto', maxWidth: '550px', width: '100%', padding: '24px', borderRadius: '16px', border: '1px solid var(--glass-border)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Target size={22} color="#10b981" /> Edit Target Penjualan
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <Target size={22} color="#10b981" /> Ubah target penjualan
               </h3>
               <button aria-label="Tutup" onClick={() => setShowEditTargetModal(false)} className="btn btn-secondary btn-sm" style={{ padding: '4px 8px' }}>
                 <X size={16} />
@@ -3012,7 +2960,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(150px, 100%), 1fr))', gap: '12px' }}>
                     {JENIS_TARGET.map(j => (
                       <div key={j.id} className="form-group" style={{ marginBottom: 0 }}>
-                        <label className="form-label" htmlFor={`target-${j.id}-${per.id}`} style={{ fontSize: '0.8rem' }}>{j.label} ({j.satuan})</label>
+                        <label className="form-label" htmlFor={`target-${j.id}-${per.id}`} style={{ fontSize: '0.85rem' }}>{j.label} ({j.satuan})</label>
                         <input
                           id={`target-${j.id}-${per.id}`}
                           type="number"
@@ -3043,7 +2991,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
       {/* Modal Adjust Meteran Air & Stok Air Baku Depo (Owner Only) */}
       {showOwnerMeterAdjustModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '16px', overflowY: 'auto'
@@ -3053,7 +3001,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             border: '2px solid var(--c-sky)', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.8)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
                 <Droplets size={22} color="#38bdf8" /> Adjust Meter &amp; Stok Air Baku (Owner Only)
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowOwnerMeterAdjustModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>

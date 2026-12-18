@@ -112,8 +112,8 @@ export default function DataBackupBersihPanel() {
             <label key={g.id} style={kotak}>
               <input type="checkbox" checked={pilihEkspor.includes(g.id)} onChange={() => toggle(pilihEkspor, setPilihEkspor, g.id)} style={{ marginTop: '3px' }} />
               <span>
-                <strong>{g.nama}</strong> <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>({jumlah[g.id] ?? 0} data)</span>
-                <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '0.78rem' }}>{g.ket}</span>
+                <strong>{g.nama}</strong> <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>({jumlah[g.id] ?? 0} data)</span>
+                <span style={{ display: 'block', color: 'var(--text-muted)', fontSize: '0.85rem' }}>{g.ket}</span>
               </span>
             </label>
           ))}
@@ -135,12 +135,12 @@ export default function DataBackupBersihPanel() {
         <input type="file" accept=".json,application/json" onChange={(e) => pilihBerkasBackup(e.target.files?.[0])} aria-label="Pilih berkas backup" />
         {isiBackup && (
           <div style={{ marginTop: '12px' }}>
-            {isiBackup.dibuat && <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Backup dibuat {new Date(isiBackup.dibuat).toLocaleString('id-ID')}</p>}
+            {isiBackup.dibuat && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Backup dibuat {new Date(isiBackup.dibuat).toLocaleString('id-ID')}</p>}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '8px', marginTop: '6px' }}>
               {isiBackup.grupAda.map(x => (
                 <label key={x.grup.id} style={kotak}>
                   <input type="checkbox" checked={pilihImpor.includes(x.grup.id)} onChange={() => toggle(pilihImpor, setPilihImpor, x.grup.id)} style={{ marginTop: '3px' }} />
-                  <span><strong>{x.grup.nama}</strong> <span style={{ color: 'var(--text-muted)', fontSize: '0.8rem' }}>({x.jumlah} data di backup, {jumlah[x.grup.id] ?? 0} sekarang)</span></span>
+                  <span><strong>{x.grup.nama}</strong> <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>({x.jumlah} data di backup, {jumlah[x.grup.id] ?? 0} sekarang)</span></span>
                 </label>
               ))}
             </div>
@@ -167,13 +167,13 @@ export default function DataBackupBersihPanel() {
         </div>
         {rExcel && (
           <div style={{ marginTop: '12px' }}>
-            <ul style={{ margin: '0 0 8px 18px', fontSize: '0.9rem' }}>
+            <ul style={{ margin: '0 0 8px 18px', fontSize: '0.95rem' }}>
               {rExcel.lembarDitemukan.includes('Pelanggan') && <li>Pelanggan: {rExcel.pelanggan.baru} baru, {rExcel.pelanggan.diperbarui} diperbarui</li>}
               {rExcel.lembarDitemukan.includes('Produk') && <li>Produk: {rExcel.produk.baru} baru, {rExcel.produk.diperbarui} diperbarui</li>}
               {rExcel.lembarDitemukan.includes('Zona Ongkir') && <li>Zona ongkir: {rExcel.zona.baru} baru, {rExcel.zona.diperbarui} diperbarui</li>}
             </ul>
             {rExcel.peringatan.length > 0 && (
-              <div style={{ fontSize: '0.8rem', color: 'var(--c-amber)', marginBottom: '8px' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--c-amber)', marginBottom: '8px' }}>
                 <strong>Perhatian ({rExcel.peringatan.length}):</strong>
                 <ul style={{ margin: '2px 0 0 18px' }}>
                   {rExcel.peringatan.slice(0, 10).map((p, i) => <li key={i}>{p}</li>)}
@@ -190,13 +190,13 @@ export default function DataBackupBersihPanel() {
         <h3 style={{ fontSize: '1.1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', color: 'var(--c-red-soft)' }}>
           <Eraser size={20} aria-hidden="true" /> Bersihkan data uji
         </h3>
-        <p style={{ fontSize: '0.88rem', margin: '6px 0' }}>
+        <p style={{ fontSize: '0.85rem', margin: '6px 0' }}>
           Menghapus semua riwayat transaksi: nota penjualan, pesanan online, pengeluaran, hutang toko, shift dan foto meteran, setoran, notifikasi, serta keuangan owner (rekening, mutasi, uang pegangan).
         </p>
-        <p style={{ fontSize: '0.88rem', margin: '6px 0' }}>
+        <p style={{ fontSize: '0.85rem', margin: '6px 0' }}>
           <strong>Tetap disimpan:</strong> pelanggan dan reseller (hutang dan pinjaman galon mereka jadi 0), produk dan wadah, zona ongkir, karyawan dan akun login, pengaturan toko, serta stok air baku dan meteran.
         </p>
-        <p style={{ fontSize: '0.82rem', color: 'var(--c-amber)', margin: '6px 0 10px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
+        <p style={{ fontSize: '0.85rem', color: 'var(--c-amber)', margin: '6px 0 10px', display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
           <AlertTriangle size={16} aria-hidden="true" style={{ flexShrink: 0, marginTop: '2px' }} />
           Berlaku di semua perangkat dan tidak bisa dibatalkan. Unduh backup lebih dulu (di atas) kalau ada yang mau disimpan.
         </p>

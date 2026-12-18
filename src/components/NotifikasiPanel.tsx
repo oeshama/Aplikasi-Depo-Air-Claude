@@ -1,5 +1,6 @@
 'use client';
 
+import { mintaTeks } from '@/lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { NotifikasiOwner, PermintaanPengeluaran } from '@/lib/types';
@@ -32,10 +33,10 @@ export default function NotifikasiPanel({ isOpen, onClose, daftar }: { isOpen: b
     return () => window.removeEventListener('depo_permintaan_pengeluaran_updated', muat);
   }, [isOpen]);
 
-  const putuskan = (x: PermintaanPengeluaran, setuju: boolean) => {
+  const putuskan = async (x: PermintaanPengeluaran, setuju: boolean) => {
     let alasan: string | undefined;
     if (!setuju) {
-      const a = window.prompt(`Tolak pengeluaran ${AppStore.formatRupiah(x.nominal)} dari ${x.kasir_nama}? Alasan (boleh kosong):`, '');
+      const a = await mintaTeks({ judul: `Tolak pengeluaran ${AppStore.formatRupiah(x.nominal)} dari ${x.kasir_nama}?`, label: 'Alasan (boleh kosong)', tombol: 'Tolak', bahaya: true });
       if (a === null) return;
       alasan = a;
     }
@@ -66,7 +67,7 @@ export default function NotifikasiPanel({ isOpen, onClose, daftar }: { isOpen: b
                     <strong>{x.kasir_nama}</strong>
                     <strong style={{ color: 'var(--c-red)' }}>{AppStore.formatRupiah(x.nominal)}</strong>
                   </div>
-                  <div style={{ fontSize: '0.88rem', marginTop: '2px' }}>{x.peruntukan}</div>
+                  <div style={{ fontSize: '0.85rem', marginTop: '2px' }}>{x.peruntukan}</div>
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{waktu(x.waktu)} - melewati batas per shift{x.pengeluaran.sumber_kas === 'pegangan' ? ' - dari uang pegangan' : ''}</div>
                   <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
                     <button type="button" className="btn btn-success btn-sm" onClick={() => putuskan(x, true)}>Setujui</button>
@@ -96,7 +97,7 @@ export default function NotifikasiPanel({ isOpen, onClose, daftar }: { isOpen: b
                       <strong style={{ color: n.dibaca ? 'var(--text-main)' : 'var(--c-amber)' }}>{n.judul}</strong>
                       <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{waktu(n.waktu)}</span>
                     </div>
-                    <div style={{ fontSize: '0.88rem', marginTop: '2px' }}>{n.pesan}</div>
+                    <div style={{ fontSize: '0.85rem', marginTop: '2px' }}>{n.pesan}</div>
                     <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginTop: '8px' }}>
                       {tujuan && (
                         <a className="btn btn-primary btn-sm" href={tujuan.href} onClick={() => AppStore.tandaiNotifikasiDibaca(n.id)}>{tujuan.label} <ChevronRight size={14} aria-hidden="true" /></a>

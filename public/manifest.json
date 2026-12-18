@@ -1,7 +1,7 @@
 {
   "name": "Depo Air Isi Ulang",
-  "short_name": "DepoAir",
-  "description": "Sistem Manajemen & Kasir POS Depo Air Isi Ulang",
+  "short_name": "Depo Air",
+  "description": "Aplikasi kasir dan manajemen depo air isi ulang",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#0f172a",
@@ -16,6 +16,12 @@
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

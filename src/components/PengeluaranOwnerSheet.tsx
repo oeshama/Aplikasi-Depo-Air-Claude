@@ -126,7 +126,7 @@ export default function PengeluaranOwnerSheet({ isOpen, onClose, onSaved }: Peng
             {baris('peng-owner-volume', 'Volume air masuk (Liter)', volume, setVolume)}
             {baris('peng-owner-harga', 'Harga air (Rp)', harga, setHarga)}
             {baris('peng-owner-tips', 'Tips sopir (Rp)', tips, setTips)}
-            <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>Total dibayar: <strong>{fmt(totalAir)}</strong>. Stok air baku bertambah {volume || 0} Liter.</p>
+            <p style={{ fontSize: '0.85rem', margin: '0 0 10px' }}>Total dibayar: <strong>{fmt(totalAir)}</strong>. Stok air baku bertambah {volume || 0} Liter.</p>
           </>
         )}
 
@@ -134,7 +134,7 @@ export default function PengeluaranOwnerSheet({ isOpen, onClose, onSaved }: Peng
           <div className="form-group" style={{ marginBottom: '10px' }}>
             <label className="form-label" htmlFor="peng-owner-hutang">Hutang yang dibayar</label>
             {hutangTerbuka.length === 0 ? (
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: 0 }}>Tidak ada hutang toko yang belum lunas.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>Tidak ada hutang toko yang belum lunas.</p>
             ) : (
               <select id="peng-owner-hutang" className="form-input" value={hutangId} onChange={(e) => pilihHutang(e.target.value)}>
                 <option value="">Pilih hutang</option>

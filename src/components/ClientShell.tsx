@@ -11,6 +11,8 @@ import { watchFormLabels } from '@/lib/a11y';
 import { UserRole } from '@/lib/types';
 import Navbar from '@/components/Navbar';
 import ToastHost from '@/components/ToastHost';
+import DialogHost from '@/components/DialogHost';
+import KembaliTutupLapis from '@/components/KembaliTutupLapis';
 
 // Halaman yang boleh dibuka tiap peran (prefix path)
 const ROLE_ACCESS: Record<UserRole, string[]> = {
@@ -148,6 +150,8 @@ export default function ClientShell({ children }: { children: React.ReactNode })
   return (
     <>
       <ToastHost />
+      <DialogHost />
+      <KembaliTutupLapis />
       {content}
     </>
   );

@@ -56,14 +56,14 @@ export default function StatusPesananPage() {
     <div style={{ maxWidth: '520px', margin: '0 auto', padding: '16px' }}>
       <header style={{ textAlign: 'center', margin: '8px 0 16px' }}>
         <Droplets size={30} aria-hidden="true" color="var(--c-sky)" />
-        <h1 style={{ fontSize: '1.3rem', fontWeight: 800 }}>{s.depo}</h1>
+        <h1 style={{ fontSize: '1.25rem', fontWeight: 800 }}>{s.depo}</h1>
         <p style={{ color: 'var(--text-muted)' }}>Pesanan <strong>{s.no}</strong> - {s.ringkas}</p>
       </header>
 
       <div className="glass-card" style={{ padding: '18px' }}>
         {ditolak || batal ? (
           <div role="status">
-            <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--c-red)' }}>{ditolak ? 'Pesanan belum bisa kami proses' : 'Pesanan dibatalkan'}</h2>
+            <h2 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--c-red)' }}>{ditolak ? 'Pesanan belum bisa kami proses' : 'Pesanan dibatalkan'}</h2>
             {s.alasan_tolak && <p style={{ margin: '6px 0 0' }}>{s.alasan_tolak}</p>}
             <p style={{ margin: '6px 0 0', color: 'var(--text-muted)' }}>Silakan hubungi kami lewat WhatsApp untuk bantuan.</p>
           </div>
@@ -109,7 +109,7 @@ export default function StatusPesananPage() {
           </a>
         )}
       </div>
-      <p style={{ textAlign: 'center', fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '10px' }}>Halaman ini diperbarui otomatis.</p>
+      <p style={{ textAlign: 'center', fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '10px' }}>Halaman ini diperbarui otomatis.</p>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi as tanya } from '@/lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { PesananMasuk } from '@/lib/types';
@@ -59,10 +60,10 @@ export default function PesananMasukPage() {
     setMenit(AppStore.saranEstimasiMenit());
   };
 
-  const konfirmasi = () => {
+  const konfirmasi = async () => {
     if (!pilih) return;
     const kembar = AppStore.cariKembarPesananMasuk(pilih);
-    if (kembar && !window.confirm(`PESANAN MIRIP DOBEL?\n\nPesanan ${pilih.no} dari ${pilih.nama} mirip dengan ${kembar} (isi sama).\n\nTekan OK untuk tetap mengonfirmasi, atau Batal untuk memeriksa dulu.`)) return;
+    if (kembar && !(await tanya({ judul: 'Pesanan ini mungkin dobel', isi: `Pesanan ${pilih.no} dari ${pilih.nama} isinya sama dengan ${kembar}. Tekan Kembali untuk memeriksa dulu.`, tombol: 'Tetap konfirmasi' }))) return;
     try {
       const { pm, pesanan, kontak } = AppStore.konfirmasiPesananMasuk(pilih.id, { zonaId, estimasiMenit: menit, pengantarId });
       setPilih(null);
@@ -122,11 +123,11 @@ export default function PesananMasukPage() {
       <>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
           <strong>{pm.nama} <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>({pm.no})</span></strong>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{jamLokal(pm.waktu)}</span>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{jamLokal(pm.waktu)}</span>
         </div>
         <div style={{ fontSize: '0.85rem', margin: '2px 0', color: k ? 'var(--c-green)' : 'var(--c-amber)' }}>{k ? `Pelanggan terdaftar: ${k.nama}` : 'Nomor baru, akan dibuat sebagai pelanggan'}</div>
         <ul style={{ margin: '6px 0 6px 18px' }}>{pm.items.map(i => <li key={i.produk_id}>{i.jumlah} {i.nama_produk}</li>)}</ul>
-        <div style={{ fontSize: '0.88rem', display: 'grid', gap: '2px' }}>
+        <div style={{ fontSize: '0.85rem', display: 'grid', gap: '2px' }}>
           <span style={{ display: 'flex', gap: '6px', alignItems: 'flex-start' }}><MapPin size={14} aria-hidden="true" style={{ marginTop: 3, flexShrink: 0 }} /> {pm.alamat}
             {pm.lat != null && <a href={`https://www.google.com/maps?q=${pm.lat},${pm.lng}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c-sky)', marginLeft: 4 }}>Peta</a>}</span>
           <span style={{ display: 'flex', gap: '6px', alignItems: 'center' }}><Phone size={14} aria-hidden="true" /> {pm.no_hp}</span>
@@ -146,10 +147,10 @@ export default function PesananMasukPage() {
   return (
     <div style={{ padding: '16px', maxWidth: '900px', margin: '0 auto' }}>
       <h1 className="page-title" style={{ margin: '4px 0 12px', display: 'flex', alignItems: 'center', gap: '8px' }}><Inbox size={24} aria-hidden="true" /> Pesanan Online</h1>
-      {!aktif && <p role="status" style={{ background: 'rgba(245, 158, 11, 0.14)', borderRadius: '12px', padding: '10px 14px', fontSize: '0.9rem' }}>Pesanan online sedang dimatikan, jadi pelanggan tidak bisa memesan. Owner dapat menghidupkannya di Pengaturan Toko.</p>}
+      {!aktif && <p role="status" style={{ background: 'rgba(245, 158, 11, 0.14)', borderRadius: '12px', padding: '10px 14px', fontSize: '0.95rem' }}>Pesanan online sedang dimatikan, jadi pelanggan tidak bisa memesan. Owner dapat menghidupkannya di Pengaturan Toko.</p>}
 
       <section aria-labelledby="judul-baru" style={{ marginBottom: '24px' }}>
-        <h2 id="judul-baru" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>Menunggu konfirmasi ({baru.length})</h2>
+        <h2 id="judul-baru" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>Menunggu konfirmasi ({baru.length})</h2>
         {baru.length === 0 ? <p style={{ color: 'var(--text-muted)' }}>Belum ada pesanan baru.</p> : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {baru.map(pm => (
@@ -167,7 +168,7 @@ export default function PesananMasukPage() {
 
       {berjalan.length > 0 && (
         <section aria-labelledby="judul-berjalan" style={{ marginBottom: '24px' }}>
-          <h2 id="judul-berjalan" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>Sedang diantar ({berjalan.length})</h2>
+          <h2 id="judul-berjalan" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>Sedang diantar ({berjalan.length})</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {berjalan.map(pm => {
               const lewat = !!pm.estimasi_tiba && new Date(pm.estimasi_tiba).getTime() < Date.now();
@@ -180,10 +181,10 @@ export default function PesananMasukPage() {
                       {pm.tahap === 'diantar' ? 'Kurir menuju' : 'Disiapkan'}{pm.estimasi_tiba ? ` - estimasi ${jamLokal(pm.estimasi_tiba)}` : ''}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{pm.items.map(i => `${i.jumlah} ${i.nama_produk}`).join(', ')}</div>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{pm.items.map(i => `${i.jumlah} ${i.nama_produk}`).join(', ')}</div>
                   {lewat && (
                     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', marginTop: '8px' }}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--c-amber)', fontWeight: 700, fontSize: '0.88rem' }}><AlertTriangle size={16} aria-hidden="true" /> Lewat estimasi {menitLewat} menit</span>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'var(--c-amber)', fontWeight: 700, fontSize: '0.85rem' }}><AlertTriangle size={16} aria-hidden="true" /> Lewat estimasi {menitLewat} menit</span>
                       <button type="button" className="btn btn-primary btn-sm" onClick={() => bukaTerlambat(pm)}><MessageCircle size={16} aria-hidden="true" /> Kabari terlambat</button>
                     </div>
                   )}
@@ -196,7 +197,7 @@ export default function PesananMasukPage() {
 
       {diproses.length > 0 && (
         <section aria-labelledby="judul-proses" style={{ marginBottom: '24px' }}>
-          <h2 id="judul-proses" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>Sudah diproses</h2>
+          <h2 id="judul-proses" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>Sudah diproses</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {diproses.map(pm => (
               <div key={pm.id} className="glass-card" style={{ padding: '12px 14px' }}>
@@ -204,7 +205,7 @@ export default function PesananMasukPage() {
                   <strong>{pm.nama} ({pm.no})</strong>
                   <span style={{ color: pm.status === 'dikonfirmasi' ? 'var(--c-green)' : 'var(--c-red)', fontWeight: 700 }}>{pm.status === 'dikonfirmasi' ? 'Dikonfirmasi' : 'Ditolak'}</span>
                 </div>
-                <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   {pm.items.map(i => `${i.jumlah} ${i.nama_produk}`).join(', ')}{pm.estimasi_tiba ? ` - estimasi ${jamLokal(pm.estimasi_tiba)}` : ''}{pm.alasan_tolak ? ` - ${pm.alasan_tolak}` : ''}
                 </div>
               </div>
@@ -215,7 +216,7 @@ export default function PesananMasukPage() {
 
       {aktif && (
         <section aria-labelledby="judul-tautan-pribadi" style={{ marginBottom: '24px' }}>
-          <h2 id="judul-tautan-pribadi" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}><Link2 size={18} aria-hidden="true" /> Tautan pesan pribadi pelanggan</h2>
+          <h2 id="judul-tautan-pribadi" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px', display: 'flex', alignItems: 'center', gap: '6px' }}><Link2 size={18} aria-hidden="true" /> Tautan pesan pribadi pelanggan</h2>
           <div className="glass-card" style={{ padding: '14px' }}>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
               Kirim tautan khusus ke pelanggan langganan. Mereka cukup satu ketukan untuk pesan seperti biasa. Pelanggan yang baru dikonfirmasi otomatis mendapat tautannya di balasan WhatsApp.
@@ -224,11 +225,11 @@ export default function PesananMasukPage() {
             <input id="cari-pelanggan" className="form-input" value={cari} onChange={(e) => setCari(e.target.value)} placeholder="Ketik minimal 2 huruf" />
             {kontakCari.map(k => (
               <div key={k.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', padding: '8px 0', borderTop: '1px solid var(--glass-border)', marginTop: '8px' }}>
-                <span><strong>{k.nama}</strong> <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{k.no_hp}</span></span>
+                <span><strong>{k.nama}</strong> <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{k.no_hp}</span></span>
                 <span style={{ display: 'flex', gap: '6px' }}>
                   <button type="button" className="btn btn-primary btn-sm" disabled={!normalisasiHp(k.no_hp || '')} onClick={() => tautanPribadiKirim(k.id, k.nama, k.no_hp)}><MessageCircle size={14} aria-hidden="true" /> Kirim WA</button>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => salinTautan(k.id)}>{disalin === k.id ? 'Tersalin' : 'Salin'}</button>
-                  {k.token_pesan && <button type="button" className="btn btn-secondary btn-sm" onClick={() => { if (confirm('Matikan tautan pribadi ' + k.nama + '? Tautan lama tidak akan bisa dipakai lagi.')) AppStore.matikanTautan(k.id); }}>Matikan</button>}
+                  {k.token_pesan && <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { if (await tanya({ judul: 'Matikan tautan pribadi ' + k.nama + '?', isi: 'Tautan lama tidak akan bisa dipakai lagi.', tombol: 'Matikan', bahaya: true })) AppStore.matikanTautan(k.id); }}>Matikan</button>}
                 </span>
               </div>
             ))}
@@ -248,7 +249,7 @@ export default function PesananMasukPage() {
             <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', marginBottom: '10px' }}>
               {PILIHAN_TERLAMBAT.map(m => <button key={m} type="button" className="seg-btn" role="radio" aria-checked={menitBaru === m} onClick={() => pilihMenitBaru(m)} style={{ flex: '0 0 auto' }}>{m} menit lagi</button>)}
             </div>
-            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: 'var(--inset-50)', borderRadius: '12px', padding: '10px 12px', fontSize: '0.88rem', margin: '0 0 12px' }}>{teksTerlambat(terlambat, namaDepo, estBaru, urlLacak(terlambat))}</pre>
+            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: 'var(--inset-50)', borderRadius: '12px', padding: '10px 12px', fontSize: '0.85rem', margin: '0 0 12px' }}>{teksTerlambat(terlambat, namaDepo, estBaru, urlLacak(terlambat))}</pre>
             <a className="btn btn-primary btn-lg" style={{ width: '100%' }} href={linkBalas(terlambat, teksTerlambat(terlambat, namaDepo, estBaru, urlLacak(terlambat)))} target="_blank" rel="noopener noreferrer"
               onClick={() => { kirimTerlambat(); setTimeout(() => setTerlambat(null), 300); }}>
               <MessageCircle size={20} aria-hidden="true" /> Kirim lewat WhatsApp
@@ -286,12 +287,12 @@ export default function PesananMasukPage() {
               ))}
             </div>
             <input aria-label="Estimasi tiba dalam menit" type="number" inputMode="numeric" className="form-input" value={menit || ''} onChange={(e) => setMenit(Number(e.target.value))} style={{ marginBottom: '10px' }} />
-            <div style={{ background: 'var(--inset-50)', borderRadius: '12px', padding: '10px 12px', fontSize: '0.9rem', marginBottom: '12px' }}>
+            <div style={{ background: 'var(--inset-50)', borderRadius: '12px', padding: '10px 12px', fontSize: '0.95rem', marginBottom: '12px' }}>
               {rincian.items.map(i => <div key={i.id} style={{ display: 'flex', justifyContent: 'space-between' }}><span>{i.jumlah} x {i.nama_produk}{i.harga_khusus ? ' (harga langganan)' : ''}</span><span>{fmt(i.subtotal)}</span></div>)}
               <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>Ongkir</span><span>{zonaId ? fmt(rincian.ongkir) : 'pilih zona'}</span></div>
               <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 800, marginTop: 4 }}><span>Total</span><span>{fmt(rincian.total)}</span></div>
             </div>
-            <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>Pesanan masuk ke daftar antar. Cara bayar (tunai, transfer, atau belum bayar) dicatat kurir saat barang sampai.</p>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>Pesanan masuk ke daftar antar. Cara bayar (tunai, transfer, atau belum bayar) dicatat kurir saat barang sampai.</p>
             <button type="button" className="btn btn-success btn-lg" style={{ width: '100%' }} onClick={konfirmasi}><Check size={20} aria-hidden="true" /> Konfirmasi dan siapkan antar</button>
           </div>
         </div>
@@ -321,8 +322,8 @@ export default function PesananMasukPage() {
               <h2 id="judul-selesai" className="sheet-title">{selesai.judul}</h2>
               <button type="button" className="icon-btn" aria-label="Tutup" onClick={() => setSelesai(null)}><X size={20} aria-hidden="true" /></button>
             </div>
-            <p style={{ fontSize: '0.88rem', margin: '0 0 6px' }}>Kabari pelanggan lewat WhatsApp. Teksnya sudah siap dan bisa diubah dulu di WhatsApp.</p>
-            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: 'var(--inset-50)', borderRadius: '12px', padding: '10px 12px', fontSize: '0.88rem', margin: '0 0 12px' }}>{selesai.teks}</pre>
+            <p style={{ fontSize: '0.85rem', margin: '0 0 6px' }}>Kabari pelanggan lewat WhatsApp. Teksnya sudah siap dan bisa diubah dulu di WhatsApp.</p>
+            <pre style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', background: 'var(--inset-50)', borderRadius: '12px', padding: '10px 12px', fontSize: '0.85rem', margin: '0 0 12px' }}>{selesai.teks}</pre>
             <a className="btn btn-primary btn-lg" style={{ width: '100%' }} href={linkBalas(selesai.pm, selesai.teks)} target="_blank" rel="noopener noreferrer"><MessageCircle size={20} aria-hidden="true" /> Balas lewat WhatsApp</a>
             <button type="button" className="btn btn-secondary" style={{ width: '100%', marginTop: '8px' }} onClick={() => setSelesai(null)}>Selesai</button>
           </div>

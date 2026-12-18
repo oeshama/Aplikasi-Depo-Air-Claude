@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi } from '@/lib/dialog';
 import React, { useEffect, useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { AppStore } from '@/lib/store';
@@ -97,8 +98,8 @@ export default function PetaPelangganPage() {
     alert(`Zona ${daftar.length} pelanggan diperbarui.`);
   };
 
-  const terapkanSemuaJelas = () => {
-    if (!confirm(`Ubah zona ${jelasSaran.length} pelanggan sesuai jarak ke depo? Ongkir default mereka ikut berubah.`)) return;
+  const terapkanSemuaJelas = async () => {
+    if (!(await konfirmasi({ judul: `Ubah zona ${jelasSaran.length} pelanggan?`, isi: 'Zona disesuaikan dengan jarak ke depo. Ongkir bawaan mereka ikut berubah.', tombol: 'Ubah zona' }))) return;
     terapkanZona(jelasSaran);
   };
 
@@ -108,7 +109,7 @@ export default function PetaPelangganPage() {
   return (
     <div style={{ padding: '16px', maxWidth: '1000px', margin: '0 auto' }}>
       <h1 className="page-title" style={{ margin: '4px 0 4px' }}>Peta Pelanggan</h1>
-      <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 12px' }}>
         {denganLokasi.length} pelanggan punya lokasi, {tanpaLokasi.length} belum. Warna titik menunjukkan seberapa sering membeli.
       </p>
 
@@ -165,7 +166,7 @@ export default function PetaPelangganPage() {
         pilihId={pilihId}
         onPilih={setPilihId}
       />
-      <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '6px 0 12px' }}>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '6px 0 12px' }}>
         Hitungan sering/jarang memakai {AMBANG_BELI.jendelaHari} hari terakhir. Lingkaran putus-putus = batas zona ongkir dari depo (garis lurus), titik biru = depo.
       </p>
 
@@ -173,16 +174,16 @@ export default function PetaPelangganPage() {
         <section aria-label={`Detail ${terpilih.nama}`} className="glass-card" style={{ padding: '14px', marginBottom: '14px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'flex-start' }}>
             <div>
-              <strong style={{ fontSize: '1.05rem' }}>{terpilih.nama}</strong>
+              <strong style={{ fontSize: '1.1rem' }}>{terpilih.nama}</strong>
               <span className="badge badge-primary" style={{ marginLeft: '8px' }}>{terpilih.tipe}</span>
             </div>
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', fontWeight: 700 }}>
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', fontWeight: 700 }}>
               <span aria-hidden="true" style={{ width: '12px', height: '12px', borderRadius: '50%', background: INFO_KATEGORI[fTerpilih?.kategori || 'belum'].warna }} />
               {INFO_KATEGORI[fTerpilih?.kategori || 'belum'].label}
             </span>
           </div>
-          {terpilih.alamat && <div style={{ fontSize: '0.88rem', marginTop: '4px' }}>{terpilih.alamat}</div>}
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '6px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 12px' }}>
+          {terpilih.alamat && <div style={{ fontSize: '0.85rem', marginTop: '4px' }}>{terpilih.alamat}</div>}
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '6px', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 12px' }}>
             <span>Zona: <strong style={{ color: 'var(--text-main)' }}>{zonaTerpilih?.nama_zona || 'Belum ada'}</strong></span>
             <span>Jarak: <strong style={{ color: 'var(--text-main)' }}>{jarakTerpilih !== null ? `${jarakTerpilih.toFixed(1)} km` : '-'}</strong></span>
             <span>Pesanan {AMBANG_BELI.jendelaHari} hari: <strong style={{ color: 'var(--text-main)' }}>{fTerpilih?.pesananJendela ?? 0}</strong></span>
@@ -209,16 +210,16 @@ export default function PetaPelangganPage() {
 
       {depo && (
         <section aria-labelledby="judul-validasi-zona" style={{ marginBottom: '20px' }}>
-          <h2 id="judul-validasi-zona" style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 6px' }}>
+          <h2 id="judul-validasi-zona" style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 6px' }}>
             Validasi zona ongkir ({saranZona.length})
           </h2>
           {saranZona.length === 0 ? (
-            <p style={{ color: 'var(--c-green)', fontSize: '0.9rem', fontWeight: 600 }}>
+            <p style={{ color: 'var(--c-green)', fontSize: '0.95rem', fontWeight: 600 }}>
               Semua zona pelanggan yang punya lokasi sudah sesuai jarak ke depo.
             </p>
           ) : (
             <>
-              <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
                 Zona tersimpan berbeda dari zona menurut jarak ke depo (garis lurus, perkiraan). Yang dekat batas zona ditandai dan tidak ikut &quot;Terapkan semua&quot;.
               </p>
               {bolehUbahZona && jelasSaran.length > 0 && (
@@ -231,8 +232,8 @@ export default function PetaPelangganPage() {
                   <div key={s.kontak.id} style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '8px 12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                       <div>
-                        <strong style={{ fontSize: '0.9rem' }}>{s.kontak.nama}</strong>
-                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                        <strong style={{ fontSize: '0.95rem' }}>{s.kontak.nama}</strong>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                           {s.jarak.toFixed(1)} km dari depo - {s.zonaSekarang ? s.zonaSekarang.nama_zona : 'belum ada zona'} menjadi <strong style={{ color: 'var(--text-main)' }}>{s.zonaSaran.nama_zona}</strong>
                           {s.dekatBatas ? ' (dekat batas zona)' : ''}
                         </div>
@@ -246,7 +247,7 @@ export default function PetaPelangganPage() {
                     </div>
                   </div>
                 ))}
-                {saranZona.length > 50 && <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Menampilkan 50 pertama.</p>}
+                {saranZona.length > 50 && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Menampilkan 50 pertama.</p>}
               </div>
             </>
           )}
@@ -254,17 +255,17 @@ export default function PetaPelangganPage() {
       )}
 
       <section aria-labelledby="judul-tanpa-lokasi">
-        <h2 id="judul-tanpa-lokasi" style={{ fontSize: '1.05rem', fontWeight: 700, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
+        <h2 id="judul-tanpa-lokasi" style={{ fontSize: '1.1rem', fontWeight: 700, margin: '0 0 6px', display: 'flex', alignItems: 'center', gap: '6px' }}>
           <MapPinOff size={18} aria-hidden="true" /> Belum ada lokasi ({tanpaLokasi.length})
         </h2>
         {tanpaLokasi.length === 0 ? (
-          <p style={{ color: 'var(--c-green)', fontSize: '0.9rem', fontWeight: 600 }}>Semua pelanggan pada filter ini sudah punya lokasi.</p>
+          <p style={{ color: 'var(--c-green)', fontSize: '0.95rem', fontWeight: 600 }}>Semua pelanggan pada filter ini sudah punya lokasi.</p>
         ) : (
           <details>
-            <summary style={{ cursor: 'pointer', color: 'var(--c-sky)', fontWeight: 600, fontSize: '0.9rem', minHeight: '44px', display: 'flex', alignItems: 'center' }}>
+            <summary style={{ cursor: 'pointer', color: 'var(--c-sky)', fontWeight: 600, fontSize: '0.95rem', minHeight: '44px', display: 'flex', alignItems: 'center' }}>
               Lihat daftar
             </summary>
-            <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '4px 0 8px' }}>
+            <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '4px 0 8px' }}>
               Lokasi bisa diisi lewat menu Pelanggan & Reseller, atau kurir menekan Simpan lokasi pelanggan saat mengantar.
             </p>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
@@ -273,16 +274,16 @@ export default function PetaPelangganPage() {
                 return (
                   <div key={k.id} style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '8px 12px', display: 'flex', justifyContent: 'space-between', gap: '8px', alignItems: 'center' }}>
                     <div>
-                      <strong style={{ fontSize: '0.9rem' }}>{k.nama}</strong>
-                      <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{k.alamat || 'Alamat kosong'}</div>
+                      <strong style={{ fontSize: '0.95rem' }}>{k.nama}</strong>
+                      <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{k.alamat || 'Alamat kosong'}</div>
                     </div>
-                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: INFO_KATEGORI[f?.kategori || 'belum'].warna, whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: INFO_KATEGORI[f?.kategori || 'belum'].warna, whiteSpace: 'nowrap' }}>
                       {INFO_KATEGORI[f?.kategori || 'belum'].label}
                     </span>
                   </div>
                 );
               })}
-              {tanpaLokasi.length > 100 && <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Menampilkan 100 pertama.</p>}
+              {tanpaLokasi.length > 100 && <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Menampilkan 100 pertama.</p>}
             </div>
           </details>
         )}

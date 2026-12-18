@@ -1,5 +1,6 @@
 'use client';
 
+import { mintaTeks } from '@/lib/dialog';
 import React, { useState, useEffect } from 'react';
 import { AppStore } from '@/lib/store';
 import { ShiftKasir, UserApp, Pesanan } from '@/lib/types';
@@ -59,16 +60,16 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
   const totalTunai = totalTunaiLangsung + totalSetoranKurir;
   const antaranBelumTerkirim = AppStore.getPesanan().filter(p => p && (p.status_pesanan === 'pending' || p.status_pesanan === 'dijadwalkan' || p.status_pesanan === 'dalam_perjalanan'));
 
-  const handleCancelOrder = (psn: Pesanan) => {
-    const alasan = window.prompt(`Cancel order ${psn.no_nota} (${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)})?\n\nStok dan hutang akan dikembalikan. Tulis alasan pembatalan:`, '');
+  const handleCancelOrder = async (psn: Pesanan) => {
+    const alasan = await mintaTeks({ judul: `Batalkan pesanan ${psn.no_nota}?`, isi: `${psn.nama_pelanggan}, ${AppStore.formatRupiah(psn.total_akhir)}. Stok dan hutang dikembalikan.`, label: 'Alasan pembatalan', wajib: 'Alasan pembatalan wajib diisi.', tombol: 'Batalkan pesanan', bahaya: true });
     if (alasan === null) return;
     if (!alasan.trim()) { alert('Alasan pembatalan wajib diisi.'); return; }
     try {
       const hasil = AppStore.batalkanPesanan(psn.id, alasan);
-      if (hasil.perluKembalikan > 0) alert(`Order dibatalkan.\n\nPelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembalikan uang itu ke pelanggan.`);
+      if (hasil.perluKembalikan > 0) alert(`Pesanan dibatalkan.\n\nPelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembalikan uang itu ke pelanggan.`);
       setTick(t => t + 1);
     } catch (e: any) {
-      alert(e?.message || 'Gagal membatalkan order.');
+      alert(e?.message || 'Gagal membatalkan pesanan.');
     }
   };
   const kurirMembawaUang = AppStore.getSaldoKurirList().filter(k => k.saldo > 0);
@@ -234,7 +235,7 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
   const rawPhone = ownerUser?.no_hp || pengaturan.no_wa || '';
 
   return (
-    <div style={{
+    <div data-lapis style={{
       position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
       backgroundColor: 'rgba(0, 0, 0, 0.85)', backdropFilter: 'blur(10px)',
       display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1200, padding: '16px', overflowY: 'auto'
@@ -256,10 +257,10 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
               {closedShiftResult ? <CheckCircle2 size={24} color="#ffffff" /> : <Lock size={24} color="#ffffff" />}
             </div>
             <div>
-              <h3 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
+              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: 0 }}>
                 {closedShiftResult ? 'SHIFT BERHASIL DITUTUP!' : 'ENTRI TUTUP SHIFT KASIR'}
               </h3>
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-2)', margin: '2px 0 0 0' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-2)', margin: '2px 0 0 0' }}>
                 {closedShiftResult ? 'Ringkasan Setoran Kas & Meteran Air Baku' : 'Wajib Isi Hasil Kas di Tangan & Meteran Akhir'}
               </p>
             </div>
@@ -276,7 +277,7 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
             {/* Quick Summary Shift Awal */}
             <div style={{
               background: 'var(--inset-70)', borderRadius: '12px', padding: '14px', border: '1px solid var(--glass-border)',
-              marginBottom: '18px', fontSize: '0.83rem'
+              marginBottom: '18px', fontSize: '0.85rem'
             }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
                 <span style={{ color: 'var(--text-muted)' }}>Kasir Bertugas:</span>
@@ -309,14 +310,14 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
               }}>
                 <strong style={{ color: 'var(--c-red)' }}>Masih ada {antaranBelumTerkirim.length} antaran belum terkirim</strong>
                 <div style={{ marginTop: '4px', color: 'var(--text-muted)' }}>
-                  Pesanan ini terbawa ke shift berikutnya dan tampil lagi di daftar Antaran. Kalau ada yang sudah tidak jadi, tekan Cancel order.
+                  Pesanan ini terbawa ke shift berikutnya dan tampil lagi di daftar Antaran. Kalau ada yang sudah tidak jadi, tekan Batalkan pesanan.
                 </div>
                 <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                   {antaranBelumTerkirim.slice(0, 8).map(psn => (
                     <li key={psn.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                       <span>{psn.nama_pelanggan} - {psn.no_nota} - <strong>{AppStore.formatRupiah(psn.total_akhir)}</strong></span>
                       <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)' }} onClick={() => handleCancelOrder(psn)}>
-                        Cancel order
+                        Batalkan pesanan
                       </button>
                     </li>
                   ))}
@@ -368,7 +369,7 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
                   max={numericKasAkhir}
                   style={{ fontSize: '1.1rem', fontWeight: 700, padding: '12px 14px' }}
                 />
-                <div style={{ marginTop: '6px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                <div style={{ marginTop: '6px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                   Bawaannya semua uang laci. Yang tetap di laci: <strong>{AppStore.formatRupiah(sisaLaci)}</strong>
                   {' '}(terbawa ke shift berikutnya). Owner akan menerima dan memeriksa jumlahnya.
                 </div>

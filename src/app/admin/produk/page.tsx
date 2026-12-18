@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi } from '@/lib/dialog';
 import React, { useState, useEffect } from 'react';
 import { Produk, JenisWadah } from '@/lib/types';
 import { AppStore } from '@/lib/store';
@@ -133,8 +134,8 @@ export default function AdminProdukPage() {
     setShowModal(false);
   };
 
-  const handleDeleteProduk = (id: string, nama: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus produk "${nama}"?`)) {
+  const handleDeleteProduk = async (id: string, nama: string) => {
+    if (await konfirmasi({ judul: `Hapus produk ${nama}?`, isi: 'Produk ini tidak muncul lagi di kasir. Penjualan lama tetap tercatat.', tombol: 'Hapus', bahaya: true })) {
       const updated = produkList.filter(p => p.id !== id);
       setProdukList(updated);
       AppStore.saveProduk(updated);
@@ -153,8 +154,8 @@ export default function AdminProdukPage() {
       {/* Top Header */}
       <div className="glass-card animate-fade-in" style={{ padding: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Package size={24} color="#0284c7" /> Master Produk & Aturan Harga
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Package size={24} color="#0284c7" /> Produk dan Harga
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
             Daftar jenis wadah, gambar produk, volume liter, harga tempat, status ongkir per unit, dan poin loyalitas.
@@ -167,7 +168,7 @@ export default function AdminProdukPage() {
 
       {/* Add / Edit Product Modal */}
       {showModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: '16px', overflowY: 'auto'
@@ -178,7 +179,7 @@ export default function AdminProdukPage() {
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
               <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                {editingId ? 'Edit Produk' : 'Tambah Produk Baru'}
+                {editingId ? 'Ubah Produk' : 'Tambah Produk Baru'}
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={20} />
@@ -271,17 +272,17 @@ export default function AdminProdukPage() {
 
               {/* Toggles */}
               <div style={{ background: 'var(--inset-60)', padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.95rem', color: 'var(--text-main)' }}>
                   <input type="checkbox" checked={kenaOngkir} onChange={(e) => setKenaOngkir(e.target.checked)} style={{ width: '16px', height: '16px' }} />
-                  Kena Tarif Ongkir Unit Saat Delivery?
+                  Kena ongkir saat diantar?
                 </label>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.95rem', color: 'var(--text-main)' }}>
                   <input type="checkbox" checked={dihitungPoin} onChange={(e) => setDihitungPoin(e.target.checked)} style={{ width: '16px', height: '16px' }} />
                   Dihitung Poin Loyalitas (Beli 10 Gratis 1)?
                 </label>
 
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.9rem', color: 'var(--text-main)' }}>
+                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.95rem', color: 'var(--text-main)' }}>
                   <input type="checkbox" checked={adaTukarGalon} onChange={(e) => setAdaTukarGalon(e.target.checked)} style={{ width: '16px', height: '16px' }} />
                   Bisa Tukar Galon/Wadah Depo?
                 </label>
@@ -322,10 +323,10 @@ export default function AdminProdukPage() {
 
                 <div style={{ flex: 1 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-main)' }}>{prod.nama_produk}</h3>
+                    <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)' }}>{prod.nama_produk}</h3>
                     <span className="badge badge-primary">{prod.jenis_wadah}</span>
                   </div>
-                  <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>Volume: {prod.volume_liter} Liter</span>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Volume: {prod.volume_liter} Liter</span>
                 </div>
               </div>
 
@@ -336,10 +337,10 @@ export default function AdminProdukPage() {
               </div>
 
               {/* Status Tags */}
-              <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.8rem' }}>
+              <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '0.85rem' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: prod.kena_ongkir ? 'var(--c-amber)' : 'var(--text-muted)' }}>
                   <span>Kena Tarif Ongkir Unit?</span>
-                  <span style={{ fontWeight: 700 }}>{prod.kena_ongkir ? 'YA (Diisi Delivery)' : 'TIDAK (Ringan)'}</span>
+                  <span style={{ fontWeight: 700 }}>{prod.kena_ongkir ? 'Ya' : 'Tidak'}</span>
                 </div>
 
                 <div style={{ display: 'flex', justifyContent: 'space-between', color: prod.dihitung_poin_loyalitas ? 'var(--c-sky)' : 'var(--text-muted)' }}>
@@ -361,8 +362,8 @@ export default function AdminProdukPage() {
               </span>
 
               <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                <button onClick={() => openEditModal(prod)} className="btn btn-secondary btn-sm" title="Edit Produk">
-                  <Edit3 size={14} /> Edit
+                <button onClick={() => openEditModal(prod)} className="btn btn-secondary btn-sm" title="Ubah produk">
+                  <Edit3 size={14} aria-hidden="true" /> Ubah
                 </button>
                 <button onClick={() => handleDeleteProduk(prod.id, prod.nama_produk)} className="btn btn-danger btn-sm" title="Hapus Produk">
                   <Trash2 size={14} />

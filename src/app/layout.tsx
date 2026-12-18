@@ -3,12 +3,12 @@ import './globals.css';
 import ClientShell from '@/components/ClientShell';
 
 export const metadata: Metadata = {
-  title: 'Depo Air Isi Ulang - Sistem Kasir & Manajemen PWA',
-  description: 'Aplikasi Manajemen Depo Air Isi Ulang PWA untuk Penjualan, Pengiriman, Galon, Karyawan, dan Keuangan.',
+  title: 'Depo Air Isi Ulang - Kasir dan Manajemen',
+  description: 'Aplikasi depo air isi ulang untuk penjualan, pengiriman, galon, karyawan, dan keuangan.',
   manifest: '/manifest.json',
   icons: {
     icon: '/favicon.ico',
-    apple: '/icon-192.png',
+    apple: '/apple-icon-180.png',
   }
 };
 

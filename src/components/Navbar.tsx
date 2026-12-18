@@ -13,7 +13,7 @@ import NotifikasiPushTombol from '@/components/NotifikasiPushTombol';
 import NotifikasiPanel from '@/components/NotifikasiPanel';
 import { 
   Droplets, ShoppingCart, Users, Package, MapPin, 
-  LayoutDashboard, Truck, LogOut, UserCheck, Receipt, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen
+  LayoutDashboard, Truck, LogOut, Receipt, ChevronDown, ChevronUp, LucideIcon, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { getTheme, setTheme, Theme } from '@/lib/theme';
 
@@ -75,6 +75,7 @@ export default function Navbar() {
 
   const [syncStatus, setSyncStatus] = useState<SyncStatus>({ mode: 'local', pending: 0 });
   const [menuOpen, setMenuOpen] = useState<boolean>(false);
+  const [akunOpen, setAkunOpen] = useState<boolean>(false); // pilihan akun (tema, password, keluar) dibuka lewat nama di bawah menu
   const [theme, setThemeState] = useState<Theme>('light');
   // Menu samping di layar lebar bisa disembunyikan; pilihan diingat di perangkat ini
   const [menuTersembunyi, setMenuTersembunyi] = useState<boolean>(false);
@@ -208,11 +209,44 @@ export default function Navbar() {
   if (pathname === '/login') return null;
 
   const role = currentUser?.role;
-  const linkClass = (active: boolean) => `btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`;
+  const ownerAdmin = role === 'owner' || role === 'admin';
   const syncOk = syncStatus.mode === 'online' && syncStatus.pending === 0;
   const syncText = syncStatus.mode === 'online'
-    ? (syncStatus.pending > 0 ? `Mengirim ${syncStatus.pending}` : 'Tersinkron')
+    ? (syncStatus.pending > 0 ? `Mengirim ${syncStatus.pending} data` : 'Tersinkron')
     : `Offline${syncStatus.pending > 0 ? ` (${syncStatus.pending} antre)` : ''}`;
+
+  type ItemMenu = { href: string; nama: string; Ikon: LucideIcon; jumlah?: number; ketJumlah?: string };
+  const online: ItemMenu = { href: '/kasir/pesanan-masuk', nama: 'Pesanan Online', Ikon: Inbox, jumlah: pesananMasukBaru, ketJumlah: 'pesanan online baru' };
+  const peta: ItemMenu = { href: '/peta', nama: 'Peta Pelanggan', Ikon: Map };
+  const pelanggan: ItemMenu = { href: '/admin/kontak', nama: 'Pelanggan & Reseller', Ikon: Users };
+  const rekap: ItemMenu = { href: '/rekap', nama: 'Rekap Penjualan', Ikon: BarChart3 };
+  const panduan: ItemMenu = { href: '/panduan', nama: 'Panduan', Ikon: BookOpen };
+
+  // Menu tiap peran. Hanya owner yang menunya cukup panjang untuk dikelompokkan.
+  const menu: { judul?: string; isi: ItemMenu[] }[] =
+    role === 'owner' ? [
+      { isi: [{ href: '/owner/dashboard', nama: 'Dashboard Owner', Ikon: LayoutDashboard }] },
+      { judul: 'Penjualan dan uang', isi: [
+        { href: '/owner/keuangan', nama: 'Keuangan Owner', Ikon: Wallet, jumlah: menungguSetoran, ketJumlah: 'setoran menunggu' },
+        ...(tampilPesananMasuk ? [online] : []),
+        { href: '/owner/laporan', nama: 'Laporan PDF', Ikon: FileText },
+      ] },
+      { judul: 'Pelanggan', isi: [pelanggan, peta] },
+      { judul: 'Toko', isi: [
+        { href: '/admin/produk', nama: 'Produk & Harga', Ikon: Package },
+        { href: '/admin/zona', nama: 'Zona Ongkir', Ikon: MapPin },
+        { href: '/admin/pengaturan', nama: 'Pengaturan Toko', Ikon: Settings },
+        panduan,
+      ] },
+    ]
+    : role === 'admin' ? [{ isi: [{ href: '/owner/dashboard', nama: 'Dashboard Admin', Ikon: LayoutDashboard }, pelanggan, peta, rekap, panduan] }]
+    : role === 'pengantar' ? [{ isi: [{ href: '/pengantar', nama: 'Antaran Lapangan', Ikon: Truck, jumlah: onlineAntaran, ketJumlah: 'pesanan online untuk diantar' }, rekap, panduan] }]
+    : role === 'kasir' ? [{ isi: [
+        { href: '/kasir', nama: 'POS Kasir', Ikon: ShoppingCart, jumlah: tampilPesananMasuk ? 0 : pesananMasukBaru, ketJumlah: 'pesanan online baru' },
+        ...(tampilPesananMasuk ? [online] : []),
+        { href: '/kasir/shift', nama: 'Rekap Shift', Ikon: Receipt }, rekap, peta, panduan,
+      ] }]
+    : [{ isi: [panduan] }];
 
   return (
     <>
@@ -227,57 +261,30 @@ export default function Navbar() {
     <nav className="glass-card app-nav no-print" aria-label="Menu utama">
       <div className="nav-top">
         <Link href="/" className="nav-brand">
-          <div style={{
-            width: '38px', height: '38px', borderRadius: '12px', flexShrink: 0,
-            background: 'linear-gradient(135deg, #0369a1 0%, var(--c-sky) 100%)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            boxShadow: '0 4px 12px rgba(2, 132, 199, 0.4)',
-            overflow: 'hidden', padding: depoLogo ? '4px' : '0'
-          }}>
-            {depoLogo ? (
-              <img src={depoLogo} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-            ) : (
-              <Droplets size={22} color="#ffffff" aria-hidden="true" />
+          <span className="nav-logo">
+            {depoLogo
+              ? <img src={depoLogo} alt="" />
+              : <Droplets size={22} color="#ffffff" aria-hidden="true" />}
+          </span>
+          <span style={{ minWidth: 0 }}>
+            <span className="nav-brand-name">{depoName}</span>
+            {syncStatus.mode !== 'local' && (
+              <span
+                role="status"
+                className="nav-sync"
+                title={syncStatus.mode === 'online'
+                  ? 'Data tersinkron dengan perangkat lain'
+                  : 'Tidak terhubung ke server. Data disimpan di perangkat ini dan dikirim otomatis saat online.'}
+                style={{ color: syncOk ? 'var(--c-green)' : 'var(--c-amber)' }}
+              >
+                <span aria-hidden="true" className="nav-sync-titik" /> {syncText}
+              </span>
             )}
-          </div>
-          <div style={{ minWidth: 0 }}>
-            <div className="nav-brand-name">{depoName}</div>
-            <span className="nav-brand-sub" style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Management PWA</span>
-          </div>
+          </span>
         </Link>
 
         <div className="nav-actions">
-          {syncStatus.mode !== 'local' && (
-            <span
-              role="status"
-              aria-label={`Status sinkronisasi: ${syncText}`}
-              title={syncStatus.mode === 'online'
-                ? 'Data tersinkron dengan perangkat lain'
-                : 'Tidak terhubung ke server. Data disimpan di perangkat ini dan dikirim otomatis saat online.'}
-              style={{
-                display: 'inline-flex', alignItems: 'center', gap: '6px',
-                fontSize: '0.75rem', fontWeight: 700, padding: '6px 8px', borderRadius: '8px',
-                color: syncOk ? 'var(--c-green)' : 'var(--c-amber)',
-                background: syncOk ? 'rgba(16, 185, 129, 0.15)' : 'rgba(245, 158, 11, 0.15)',
-              }}
-            >
-              <span aria-hidden="true" style={{ width: '8px', height: '8px', borderRadius: '50%', background: 'currentColor' }} />
-              <span className="hide-mobile">{syncText}</span>
-            </span>
-          )}
-
-          {role === 'kasir' && (
-            <div
-              style={{ background: 'rgba(16, 185, 129, 0.15)', border: '1px solid var(--c-green)', borderRadius: '8px', padding: '5px 10px', fontSize: '0.8rem', whiteSpace: 'nowrap' }}
-              aria-label={`Kas di tangan ${AppStore.formatRupiah(kasDiTanganNav)}`}
-            >
-              <span className="hide-mobile" style={{ color: 'var(--text-muted)' }}>Kas di Tangan: </span>
-              <span className="show-mobile" style={{ color: 'var(--text-muted)' }}>Kas </span>
-              <strong style={{ color: 'var(--c-green)', fontWeight: 800 }}>{AppStore.formatRupiah(kasDiTanganNav)}</strong>
-            </div>
-          )}
-
-          {(role === 'owner' || role === 'admin') && (
+          {ownerAdmin && (
             <button
               type="button"
               className="icon-btn"
@@ -287,13 +294,7 @@ export default function Navbar() {
               style={{ position: 'relative' }}
             >
               <Bell size={20} aria-hidden="true" />
-              {notifCount > 0 && (
-                <span aria-hidden="true" style={{
-                  position: 'absolute', top: '2px', right: '2px', minWidth: '18px', height: '18px', padding: '0 4px',
-                  borderRadius: '9px', background: '#dc2626', color: '#ffffff', fontSize: '0.7rem', fontWeight: 800,
-                  display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>{notifCount}</span>
-              )}
+              {notifCount > 0 && <span aria-hidden="true" className="nav-angka nav-angka-lonceng">{notifCount}</span>}
             </button>
           )}
 
@@ -317,142 +318,75 @@ export default function Navbar() {
             {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           </button>
         </div>
+
+        {role === 'kasir' && (
+          <div className="nav-kas">
+            <span className="nav-kas-label">Kas di tangan</span>
+            <strong>{AppStore.formatRupiah(kasDiTanganNav)}</strong>
+          </div>
+        )}
       </div>
+
+      {/* Penanda untuk KembaliTutupLapis: tombol Kembali di HP menutup menu ini dulu */}
+      {menuOpen && <span data-lapis hidden><button type="button" data-tutup onClick={() => setMenuOpen(false)} /></span>}
 
       <div id="nav-panel" className={`nav-panel ${menuOpen ? 'open' : ''}`}>
         <div className="nav-links">
-          {role === 'kasir' && (
-            <>
-              <Link href="/kasir" aria-current={pathname === '/kasir' ? 'page' : undefined} className={linkClass(pathname === '/kasir')}>
-                <ShoppingCart size={16} aria-hidden="true" /> POS Kasir
-                {pesananMasukBaru > 0 && <span aria-label={`${pesananMasukBaru} pesanan online baru`} style={{ marginLeft: '6px', minWidth: '20px', height: '20px', padding: '0 6px', borderRadius: '10px', background: '#dc2626', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{pesananMasukBaru}</span>}
-              </Link>
-              {tampilPesananMasuk && (
-                <Link href="/kasir/pesanan-masuk" aria-current={pathname === '/kasir/pesanan-masuk' ? 'page' : undefined} className={linkClass(pathname === '/kasir/pesanan-masuk')}>
-                  <Inbox size={16} aria-hidden="true" /> Pesanan Online
-                  {pesananMasukBaru > 0 && <span aria-label={`${pesananMasukBaru} pesanan baru`} style={{ marginLeft: '6px', minWidth: '20px', height: '20px', padding: '0 6px', borderRadius: '10px', background: '#dc2626', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{pesananMasukBaru}</span>}
+          {menu.map((kelompok, i) => (
+            <div key={i} className="nav-kelompok" role="group" aria-label={kelompok.judul}>
+              {kelompok.judul && <div className="nav-judul" aria-hidden="true">{kelompok.judul}</div>}
+              {kelompok.isi.map(({ href, nama, Ikon, jumlah, ketJumlah }) => (
+                <Link key={href} href={href} className="nav-item" aria-current={pathname === href ? 'page' : undefined}>
+                  <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
+                  {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
                 </Link>
-              )}
-              <Link href="/kasir/shift" aria-current={pathname === '/kasir/shift' ? 'page' : undefined} className={linkClass(pathname === '/kasir/shift')}>
-                <Receipt size={16} aria-hidden="true" /> Rekap Shift
-              </Link>
-              <Link href="/peta" aria-current={pathname === '/peta' ? 'page' : undefined} className={linkClass(pathname === '/peta')}>
-                <Map size={16} aria-hidden="true" /> Peta Pelanggan
-              </Link>
-            </>
-          )}
-
-          {(role === 'admin' || role === 'owner') && (
-            <Link href="/owner/dashboard" aria-current={pathname === '/owner/dashboard' ? 'page' : undefined} className={linkClass(pathname === '/owner/dashboard')}>
-              <LayoutDashboard size={16} aria-hidden="true" /> {role === 'owner' ? 'Dashboard Owner' : 'Dashboard Admin'}
-            </Link>
-          )}
-          {role === 'owner' && (
-            <Link href="/owner/keuangan" aria-current={pathname === '/owner/keuangan' ? 'page' : undefined} className={linkClass(pathname === '/owner/keuangan')}>
-              <Wallet size={16} aria-hidden="true" /> Keuangan Owner
-              {menungguSetoran > 0 && (
-                <span aria-label={`${menungguSetoran} setoran menunggu`} style={{ marginLeft: '6px', minWidth: '20px', height: '20px', padding: '0 6px', borderRadius: '10px', background: '#dc2626', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{menungguSetoran}</span>
-              )}
-            </Link>
-          )}
-          {role === 'owner' && tampilPesananMasuk && (
-            <Link href="/kasir/pesanan-masuk" aria-current={pathname === '/kasir/pesanan-masuk' ? 'page' : undefined} className={linkClass(pathname === '/kasir/pesanan-masuk')}>
-              <Inbox size={16} aria-hidden="true" /> Pesanan Online
-              {pesananMasukBaru > 0 && <span aria-label={`${pesananMasukBaru} pesanan baru`} style={{ marginLeft: '6px', minWidth: '20px', height: '20px', padding: '0 6px', borderRadius: '10px', background: '#dc2626', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{pesananMasukBaru}</span>}
-            </Link>
-          )}
-          {role === 'owner' && (
-            <Link href="/owner/laporan" aria-current={pathname === '/owner/laporan' ? 'page' : undefined} className={linkClass(pathname === '/owner/laporan')}>
-              <FileText size={16} aria-hidden="true" /> Laporan PDF
-            </Link>
-          )}
-          {(role === 'admin' || role === 'owner') && (
-            <Link href="/admin/kontak" aria-current={pathname === '/admin/kontak' ? 'page' : undefined} className={linkClass(pathname === '/admin/kontak')}>
-              <Users size={16} aria-hidden="true" /> Pelanggan & Reseller
-            </Link>
-          )}
-          {(role === 'admin' || role === 'owner') && (
-            <Link href="/peta" aria-current={pathname === '/peta' ? 'page' : undefined} className={linkClass(pathname === '/peta')}>
-              <Map size={16} aria-hidden="true" /> Peta Pelanggan
-            </Link>
-          )}
-
-          {role === 'owner' && (
-            <>
-              <Link href="/admin/produk" aria-current={pathname === '/admin/produk' ? 'page' : undefined} className={linkClass(pathname === '/admin/produk')}>
-                <Package size={16} aria-hidden="true" /> Produk & Harga
-              </Link>
-              <Link href="/admin/zona" aria-current={pathname === '/admin/zona' ? 'page' : undefined} className={linkClass(pathname === '/admin/zona')}>
-                <MapPin size={16} aria-hidden="true" /> Zona Ongkir
-              </Link>
-              <Link href="/admin/pengaturan" aria-current={pathname === '/admin/pengaturan' ? 'page' : undefined} className={linkClass(pathname === '/admin/pengaturan')}>
-                <Settings size={16} aria-hidden="true" /> Pengaturan Toko
-              </Link>
-            </>
-          )}
-
-          {role === 'pengantar' && (
-            <Link href="/pengantar" aria-current={pathname === '/pengantar' ? 'page' : undefined} className={linkClass(pathname === '/pengantar')}>
-              <Truck size={16} aria-hidden="true" /> Antaran Lapangan
-              {onlineAntaran > 0 && <span aria-label={`${onlineAntaran} pesanan online untuk diantar`} style={{ marginLeft: '6px', minWidth: '20px', height: '20px', padding: '0 6px', borderRadius: '10px', background: '#dc2626', color: '#ffffff', fontSize: '0.72rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{onlineAntaran}</span>}
-            </Link>
-          )}
-
-          {(role === 'kasir' || role === 'admin' || role === 'pengantar') && (
-            <Link href="/rekap" aria-current={pathname === '/rekap' ? 'page' : undefined} className={linkClass(pathname === '/rekap')}>
-              <BarChart3 size={16} aria-hidden="true" /> Rekap Penjualan
-            </Link>
-          )}
-
-          <Link href="/panduan" aria-current={pathname === '/panduan' ? 'page' : undefined} className={linkClass(pathname === '/panduan')}>
-            <BookOpen size={16} aria-hidden="true" /> Panduan
-          </Link>
+              ))}
+            </div>
+          ))}
         </div>
 
         <div className="nav-user">
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-            <UserCheck size={16} color="#38bdf8" aria-hidden="true" />
-            <span style={{ fontWeight: 600, color: 'var(--text-main)' }}>{currentUser?.nama}</span>
-            <span className="badge badge-primary">{role}</span>
-          </div>
-
-          {/* Pindah peran tanpa password hanya boleh untuk Owner */}
-          {role === 'owner' && (
-            <select
-              aria-label="Pindah tampilan peran"
-              value={role}
-              onChange={(e) => handleRoleSwitch(e.target.value as UserRole)}
-              className="form-select"
-              style={{ width: 'auto', padding: '6px 10px', fontSize: '0.8rem' }}
-            >
-              <option value="kasir">Tampilan: Kasir</option>
-              <option value="owner">Tampilan: Owner</option>
-              <option value="admin">Tampilan: Admin</option>
-              <option value="pengantar">Tampilan: Pengantar</option>
-            </select>
-          )}
-
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}
-            aria-label={theme === 'light' ? 'Ganti ke mode gelap' : 'Ganti ke mode terang'}
-          >
-            {theme === 'light' ? <Moon size={16} aria-hidden="true" /> : <Sun size={16} aria-hidden="true" />}
-            {theme === 'light' ? 'Mode gelap' : 'Mode terang'}
+          <button type="button" className="nav-akun" aria-expanded={akunOpen} aria-controls="nav-akun-isi" onClick={() => setAkunOpen(o => !o)}>
+            <span className="nav-inisial" aria-hidden="true">{(currentUser?.nama || '?').trim().charAt(0).toUpperCase()}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <span className="nav-akun-nama">{currentUser?.nama}</span>
+              <span className="nav-akun-peran">{role}</span>
+            </span>
+            {akunOpen ? <ChevronUp size={18} aria-hidden="true" /> : <ChevronDown size={18} aria-hidden="true" />}
           </button>
 
-          {AUTH_AKTIF && <NotifikasiPushTombol />}
-
-          {AUTH_AKTIF && (
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => setShowGantiPassword(true)}>
-              <KeyRound size={16} aria-hidden="true" /> Ganti password
-            </button>
+          {akunOpen && (
+            <div id="nav-akun-isi" className="nav-kelompok">
+              {/* Pindah peran tanpa password hanya boleh untuk Owner */}
+              {role === 'owner' && (
+                <select
+                  aria-label="Pindah tampilan peran"
+                  value={role}
+                  onChange={(e) => handleRoleSwitch(e.target.value as UserRole)}
+                  className="form-select"
+                  style={{ padding: '8px 12px', marginBottom: '4px' }}
+                >
+                  <option value="kasir">Tampilan: Kasir</option>
+                  <option value="owner">Tampilan: Owner</option>
+                  <option value="admin">Tampilan: Admin</option>
+                  <option value="pengantar">Tampilan: Pengantar</option>
+                </select>
+              )}
+              <button type="button" className="nav-item" onClick={() => setTheme(theme === 'light' ? 'dark' : 'light')}>
+                {theme === 'light' ? <Moon size={18} aria-hidden="true" /> : <Sun size={18} aria-hidden="true" />}
+                {theme === 'light' ? 'Mode gelap' : 'Mode terang'}
+              </button>
+              {AUTH_AKTIF && <NotifikasiPushTombol />}
+              {AUTH_AKTIF && (
+                <button type="button" className="nav-item" onClick={() => setShowGantiPassword(true)}>
+                  <KeyRound size={18} aria-hidden="true" /> Ganti password
+                </button>
+              )}
+              <button type="button" className="nav-item nav-keluar" onClick={handleLogoutClick}>
+                <LogOut size={18} aria-hidden="true" /> Keluar
+              </button>
+            </div>
           )}
-
-          <button onClick={handleLogoutClick} className="btn btn-secondary btn-sm" type="button">
-            <LogOut size={16} aria-hidden="true" /> Keluar
-          </button>
         </div>
       </div>
 

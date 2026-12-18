@@ -59,12 +59,12 @@ export default function RuteAntaran({ antaran, kontakList, depoLat, depoLng }: R
       <h3 id="judul-rute" style={{ fontSize: '1.1rem', fontWeight: 800, margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
         <Route size={20} aria-hidden="true" /> Rute Antaran
       </h3>
-      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
         Urutan dari titik terdekat dulu (perkiraan garis lurus dari depo). Sesuaikan dengan kondisi jalan dan permintaan pelanggan.
       </p>
 
       {perhentian.length === 0 ? (
-        <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>
+        <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>
           Belum ada antaran yang lokasinya tersimpan. Simpan lokasi pelanggan saat tiba di rumahnya supaya rute berikutnya tersusun.
         </p>
       ) : (
@@ -76,26 +76,26 @@ export default function RuteAntaran({ antaran, kontakList, depoLat, depoLng }: R
                 <span aria-hidden="true" style={{ flexShrink: 0, width: '28px', height: '28px', borderRadius: '50%', background: '#dc2626', color: '#ffffff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, fontSize: '0.85rem' }}>{i + 1}</span>
                 <span style={{ flex: 1, minWidth: 0 }}>
                   <strong style={{ display: 'block' }}>{t.kontak.nama}</strong>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>{t.notaList.join(', ')}{t.kontak.alamat ? ` - ${t.kontak.alamat}` : ''}</span>
+                  <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{t.notaList.join(', ')}{t.kontak.alamat ? ` - ${t.kontak.alamat}` : ''}</span>
                 </span>
-                {depo && <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>+{jarakAntar[i].toFixed(1)} km</span>}
+                {depo && <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>+{jarakAntar[i].toFixed(1)} km</span>}
               </li>
             ))}
           </ol>
-          {depo && <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)', marginTop: '8px' }}>Total sekitar {totalKm.toFixed(1)} km (garis lurus, sekali jalan).</div>}
+          {depo && <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '8px' }}>Total sekitar {totalKm.toFixed(1)} km (garis lurus, sekali jalan).</div>}
           <a className="btn btn-primary btn-lg" href={url} target="_blank" rel="noopener noreferrer" style={{ width: '100%', marginTop: '12px', justifyContent: 'center' }}>
             <Route size={20} aria-hidden="true" /> Buka rute di Google Maps
           </a>
-          {perhentian.length > 10 && <div style={{ fontSize: '0.78rem', color: 'var(--c-amber)', marginTop: '6px' }}>Google Maps hanya menerima 10 perhentian, jadi 10 pertama yang dibuka.</div>}
+          {perhentian.length > 10 && <div style={{ fontSize: '0.85rem', color: 'var(--c-amber)', marginTop: '6px' }}>Google Maps hanya menerima 10 perhentian, jadi 10 pertama yang dibuka.</div>}
         </>
       )}
 
       {tanpaLokasi.length > 0 && (
         <div style={{ marginTop: '12px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.9rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, fontSize: '0.95rem' }}>
             <MapPinOff size={16} aria-hidden="true" /> Belum ada lokasi ({tanpaLokasi.length})
           </div>
-          <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             {tanpaLokasi.map(t => `${t.nama} (${t.nota})`).join(', ')}
           </div>
         </div>

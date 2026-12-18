@@ -36,8 +36,8 @@ export default function RekapPenjualanPage() {
     const turun = p !== null && p < 0;
     return (
       <div className="glass-card" style={{ padding: '14px' }}>
-        <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{judul}</div>
-        <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>{nilai}</div>
+        <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{judul}</div>
+        <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '2px' }}>{nilai}</div>
         <div style={{ fontSize: '0.75rem', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '4px', color: naik ? 'var(--c-green)' : turun ? 'var(--c-red)' : 'var(--text-muted)' }}>
           {naik ? <TrendingUp size={14} aria-hidden="true" /> : turun ? <TrendingDown size={14} aria-hidden="true" /> : <Minus size={14} aria-hidden="true" />}
           {p === null ? `${d.labelSebelumnya}: belum ada data` : `${p > 0 ? '+' : ''}${p}% dari ${d.labelSebelumnya.toLowerCase()}`}
@@ -47,7 +47,7 @@ export default function RekapPenjualanPage() {
   };
 
   const judul = (id: string, ikon: React.ReactNode, teks: string) => (
-    <h2 id={id} style={{ fontSize: '1.05rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>{ikon} {teks}</h2>
+    <h2 id={id} style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>{ikon} {teks}</h2>
   );
 
   const kosong = d.ini.transaksi === 0;
@@ -57,7 +57,7 @@ export default function RekapPenjualanPage() {
       <h1 className="page-title" style={{ margin: '4px 0 4px', display: 'flex', alignItems: 'center', gap: '8px' }}>
         <BarChart3 size={24} aria-hidden="true" /> Rekap Penjualan
       </h1>
-      <p style={{ margin: '0 0 12px', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+      <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
         Semua penjualan depo. Pesanan yang dibatalkan dan pelunasan hutang tidak dihitung.
       </p>
 
@@ -93,11 +93,12 @@ export default function RekapPenjualanPage() {
               </div>
               <div style={{ display: 'flex', gap: periode === 'bulanan' ? '2px' : '4px', marginTop: '4px' }} aria-hidden="true">
                 {d.deret.map((x, i) => (
-                  <div key={i} style={{ flex: 1, textAlign: 'center', fontSize: periode === 'bulanan' || periode === 'harian' ? '0.55rem' : '0.7rem', color: 'var(--text-muted)', overflow: 'hidden' }}>
+                  <div key={i} style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'center', whiteSpace: 'nowrap', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
                     {periode === 'harian' ? (i % 3 === 0 ? x.label : '') : periode === 'bulanan' ? (i % 5 === 0 || i === d.deret.length - 1 ? x.label : '') : x.label}
                   </div>
                 ))}
               </div>
+              {periode === 'harian' && <div style={{ textAlign: 'center', fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>Jam</div>}
             </div>
           </section>
 
@@ -121,7 +122,7 @@ export default function RekapPenjualanPage() {
           <section aria-labelledby="judul-pelanggan" style={{ marginBottom: '22px' }}>
             {judul('judul-pelanggan', <Users size={18} aria-hidden="true" />, 'Pelanggan dengan pembelian terbanyak')}
             {d.pelanggan.length === 0 ? (
-              <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)' }}>Belum ada pelanggan terdaftar yang membeli pada periode ini.</p>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Belum ada pelanggan terdaftar yang membeli pada periode ini.</p>
             ) : (
               <ol style={{ margin: 0, padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {d.pelanggan.map((x, i) => (
@@ -130,7 +131,7 @@ export default function RekapPenjualanPage() {
                       <strong>{i + 1}. {x.nama}</strong>
                       <strong style={{ color: 'var(--c-green)' }}>{fmt(x.omzet)}</strong>
                     </div>
-                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{x.pesanan} pesanan - {x.unit} unit</div>
+                    <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{x.pesanan} pesanan - {x.unit} unit</div>
                     <div style={{ height: '6px', background: 'var(--inset-50)', borderRadius: '3px', marginTop: '6px', overflow: 'hidden' }} aria-hidden="true">
                       <div style={{ width: `${Math.round((x.omzet / maksPelanggan) * 100)}%`, height: '100%', background: 'var(--c-sky)' }} />
                     </div>
@@ -139,7 +140,7 @@ export default function RekapPenjualanPage() {
               </ol>
             )}
             {d.walkIn.pesanan > 0 && (
-              <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '8px 0 0' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '8px 0 0' }}>
                 Pembeli umum (walk-in, tidak masuk peringkat): {d.walkIn.pesanan} pesanan, {fmt(d.walkIn.omzet)}.
               </p>
             )}
@@ -151,7 +152,7 @@ export default function RekapPenjualanPage() {
               {d.caraBayar.length === 0 ? (
                 <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Belum ada data pembayaran.</span>
               ) : d.caraBayar.map(x => (
-                <div key={x.metode} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.9rem' }}>
+                <div key={x.metode} style={{ display: 'flex', justifyContent: 'space-between', padding: '4px 0', fontSize: '0.95rem' }}>
                   <span>{x.label}</span>
                   <span><strong>{fmt(x.nominal)}</strong> <span style={{ color: 'var(--text-muted)' }}>({totalBayar > 0 ? Math.round((x.nominal / totalBayar) * 100) : 0}%)</span></span>
                 </div>

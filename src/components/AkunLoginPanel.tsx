@@ -36,7 +36,7 @@ export default function AkunLoginPanel() {
 
   return (
     <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: '4px solid var(--c-amber)' }}>
-      <h3 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+      <h3 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
         <KeyRound size={22} aria-hidden="true" /> Akun login dan keamanan
       </h3>
 
@@ -45,7 +45,7 @@ export default function AkunLoginPanel() {
         {AUTH_AKTIF ? 'Login akun AKTIF. Password dikelola Supabase.' : 'Login akun BELUM aktif. Aplikasi masih memakai login lama (nama + password di data aplikasi).'}
       </p>
 
-      <ol style={{ margin: '0 0 14px', paddingLeft: '20px', display: 'grid', gap: '6px', lineHeight: 1.5, fontSize: '0.92rem' }}>
+      <ol style={{ margin: '0 0 14px', paddingLeft: '20px', display: 'grid', gap: '6px', lineHeight: 1.5, fontSize: '0.95rem' }}>
         <li>Buka dashboard Supabase, menu <strong>Authentication</strong>, lalu <strong>Users</strong>, lalu <strong>Add user</strong>, lalu <strong>Create new user</strong>.</li>
         <li>Isi email dan password untuk setiap orang di tabel bawah. Centang <strong>Auto Confirm User</strong>. Untuk yang tidak punya email, pakai email yang tertulis di kolom &quot;Email login&quot; (domain @{DOMAIN_LOGIN}).</li>
         <li>Isi kolom &quot;Email&quot; di bawah bila orang itu memakai email aslinya, lalu tekan <strong>Salin SQL</strong>.</li>
@@ -61,7 +61,7 @@ export default function AkunLoginPanel() {
             </div>
             <label className="form-label" htmlFor={`email-${u.id}`} style={{ marginTop: '8px', display: 'block' }}>Email (kosongkan kalau tidak punya)</label>
             <input id={`email-${u.id}`} type="email" className="form-input" value={email[u.id] || ''} onChange={(e) => setEmail(prev => ({ ...prev, [u.id]: e.target.value }))} placeholder="nama@email.com" autoCapitalize="none" />
-            <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginTop: '4px' }}>Email login: <strong>{efektif(u.id, u.username)}</strong></div>
+            <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>Email login: <strong>{efektif(u.id, u.username)}</strong></div>
           </div>
         ))}
       </div>
@@ -69,9 +69,9 @@ export default function AkunLoginPanel() {
       <button type="button" className="btn btn-primary" onClick={salin} style={{ width: '100%', marginBottom: '10px' }}>
         <Copy size={18} aria-hidden="true" /> {disalin ? 'SQL tersalin' : 'Salin SQL'}
       </button>
-      <pre aria-label="SQL peran akun" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.72rem', background: 'var(--inset-50)', borderRadius: '10px', padding: '10px', margin: 0, maxHeight: '220px', overflow: 'auto' }}>{sqlPeran}</pre>
+      <pre aria-label="SQL peran akun" style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', fontSize: '0.75rem', background: 'var(--inset-50)', borderRadius: '10px', padding: '10px', margin: 0, maxHeight: '220px', overflow: 'auto' }}>{sqlPeran}</pre>
 
-      <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '12px 0 0' }}>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '12px 0 0' }}>
         Setiap orang bisa mengganti passwordnya sendiri lewat tombol &quot;Ganti password&quot; di menu. Untuk mengatur ulang password orang lain, ubah di Supabase: Authentication, Users, pilih orangnya.
       </p>
     </div>

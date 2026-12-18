@@ -21,7 +21,7 @@ export default function LayarError({ error }: { error: Error }) {
 
   return (
     <div style={{ minHeight: '80vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '14px', padding: '24px', textAlign: 'center', fontFamily: 'sans-serif' }}>
-      <strong style={{ fontSize: '1.15rem' }}>Halaman ini gagal dibuka</strong>
+      <strong style={{ fontSize: '1.1rem' }}>Halaman ini gagal dibuka</strong>
       <span>Data Anda tidak dihapus. Tekan tombol di bawah. Kalau masih muncul, foto layar ini dan kirim ke pengelola aplikasi.</span>
       <button type="button" onClick={() => window.location.reload()} style={{ minHeight: '48px', padding: '0 28px', borderRadius: '12px', border: 0, background: '#0369a1', color: '#ffffff', fontWeight: 800, fontSize: '1rem' }}>
         Muat ulang

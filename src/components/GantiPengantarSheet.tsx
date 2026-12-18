@@ -44,7 +44,7 @@ export default function GantiPengantarSheet({ pesanan, onClose }: { pesanan: Pes
           <h2 id="judul-ganti-pengantar" className="sheet-title">Ganti pengantar {pesanan.no_nota}</h2>
           <button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={20} aria-hidden="true" /></button>
         </div>
-        <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>
+        <p style={{ fontSize: '0.85rem', margin: '0 0 10px' }}>
           {pesanan.nama_pelanggan}. Sekarang: <strong>{AppStore.namaPengantar(pesanan.pengantar_id)}</strong>.
         </p>
         <div className="form-group">
@@ -55,7 +55,7 @@ export default function GantiPengantarSheet({ pesanan, onClose }: { pesanan: Pes
           </select>
         </div>
         {(pesanan.riwayat_pengantar || []).length > 0 && (
-          <ul style={{ margin: '10px 0 0', padding: 0, listStyle: 'none', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+          <ul style={{ margin: '10px 0 0', padding: 0, listStyle: 'none', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             {(pesanan.riwayat_pengantar || []).slice(-4).map((r, i) => (
               <li key={i}>
                 {new Date(r.waktu).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}: {AppStore.namaPengantar(r.dari)} ke {AppStore.namaPengantar(r.ke)} oleh {r.oleh}

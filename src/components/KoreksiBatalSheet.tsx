@@ -51,12 +51,12 @@ export default function KoreksiBatalSheet({ pesanan, onClose }: { pesanan: Pesan
           <h2 id="judul-koreksi-batal" className="sheet-title">Koreksi manual {pesanan.no_nota}</h2>
           <button type="button" className="icon-btn" aria-label="Tutup" onClick={onClose}><X size={20} aria-hidden="true" /></button>
         </div>
-        <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>
+        <p style={{ fontSize: '0.85rem', margin: '0 0 10px' }}>
           Pesanan {pesanan.nama_pelanggan} ({AppStore.formatRupiah(info.total_asli)}, {info.metode_asli}) dibatalkan oleh {info.oleh}: {info.alasan}.
           Uangnya belum dikoreksi otomatis. Catat berapa uang yang keluar karena pembatalan ini, misalnya uang dikembalikan ke pelanggan.
         </p>
         {(info.koreksi_dicatat || 0) > 0 && (
-          <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>Sudah dikoreksi sebelumnya: {AppStore.formatRupiah(info.koreksi_dicatat || 0)}.</p>
+          <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>Sudah dikoreksi sebelumnya: {AppStore.formatRupiah(info.koreksi_dicatat || 0)}.</p>
         )}
         <div className="form-group">
           <label className="form-label" htmlFor="kb-nominal">Nominal koreksi (Rp)</label>

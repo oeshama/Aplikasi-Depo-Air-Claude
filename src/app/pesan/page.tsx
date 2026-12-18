@@ -102,7 +102,7 @@ export default function PesanPage() {
       <Kartu>
         <div style={{ textAlign: 'center' }}>
           <Droplets size={36} aria-hidden="true" />
-          <h1 style={{ fontSize: '1.3rem', fontWeight: 800, margin: '8px 0' }}>{muat.nama || 'Depo Air'}</h1>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 800, margin: '8px 0' }}>{muat.nama || 'Depo Air'}</h1>
           <p>Pemesanan online sedang tidak tersedia.</p>
           {muat.wa && <a className="btn btn-primary btn-lg" style={{ marginTop: '14px', width: '100%' }} href={`https://wa.me/${muat.wa}`}><MessageCircle size={20} aria-hidden="true" /> Hubungi kami lewat WhatsApp</a>}
         </div>
@@ -173,11 +173,11 @@ export default function PesanPage() {
       <Kartu>
         <div style={{ textAlign: 'center' }}>
           <div style={{ width: 56, height: 56, borderRadius: 28, background: 'var(--c-green)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', margin: '0 auto 10px' }}><Check size={30} aria-hidden="true" /></div>
-          <h1 style={{ fontSize: '1.3rem', fontWeight: 800 }}>Pesanan diterima</h1>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Pesanan diterima</h1>
           <p style={{ margin: '6px 0' }}>Kode pesanan Anda</p>
-          <div style={{ fontSize: '2rem', fontWeight: 900, letterSpacing: '0.2em' }} aria-label={`Kode pesanan ${hasil.no.split('').join(' ')}`}>{hasil.no}</div>
-          <p style={{ margin: '10px 0', fontSize: '0.92rem' }}>{hasil.ringkas}</p>
-          <p style={{ fontSize: '0.9rem', color: 'var(--text-muted)' }}>Pesanan menunggu konfirmasi dari kami. Kami akan membalas lewat WhatsApp berisi total harga dan perkiraan jam tiba.</p>
+          <div style={{ fontSize: '1.8rem', fontWeight: 900, letterSpacing: '0.2em' }} aria-label={`Kode pesanan ${hasil.no.split('').join(' ')}`}>{hasil.no}</div>
+          <p style={{ margin: '10px 0', fontSize: '0.95rem' }}>{hasil.ringkas}</p>
+          <p style={{ fontSize: '0.95rem', color: 'var(--text-muted)' }}>Pesanan menunggu konfirmasi dari kami. Kami akan membalas lewat WhatsApp berisi total harga dan perkiraan jam tiba.</p>
           {hasil.lacak && (
             <a className="btn btn-primary btn-lg" style={{ marginTop: '14px', width: '100%' }} href={`/pesan/status?s=${hasil.lacak}`}>
               <Truck size={20} aria-hidden="true" /> Pantau pesanan
@@ -200,17 +200,17 @@ export default function PesanPage() {
       <div style={{ maxWidth: '520px', margin: '0 auto', padding: '16px' }}>
         <header style={{ textAlign: 'center', margin: '8px 0 16px' }}>
           <Droplets size={30} aria-hidden="true" color="var(--c-sky)" />
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{muat.nama}</h1>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800 }}>{muat.nama}</h1>
         </header>
         <div className="glass-card" style={{ padding: '18px' }}>
-          <h2 style={{ fontSize: '1.2rem', fontWeight: 800, marginBottom: '6px' }}>Halo, {tautan.nama}</h2>
+          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: '6px' }}>Halo, {tautan.nama}</h2>
           {adaItems.length > 0 ? (
             <>
               <p style={{ margin: '0 0 4px', color: 'var(--text-muted)' }}>Pesanan biasanya:</p>
-              <ul style={{ margin: '0 0 6px 18px', fontWeight: 700, fontSize: '1.05rem' }}>
+              <ul style={{ margin: '0 0 6px 18px', fontWeight: 700, fontSize: '1.1rem' }}>
                 {adaItems.map(i => <li key={i.produk_id}>{i.jumlah} {i.nama}</li>)}
               </ul>
-              <p style={{ margin: '0 0 4px', fontSize: '0.88rem', color: 'var(--text-muted)' }}>Diantar ke: {tautan.alamat || 'alamat tersimpan'}</p>
+              <p style={{ margin: '0 0 4px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Diantar ke: {tautan.alamat || 'alamat tersimpan'}</p>
               <p style={{ margin: '0 0 12px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Perkiraan produk {rp(harga)}. Total pasti dikabari saat pesanan dikonfirmasi.</p>
               <button type="button" className="btn btn-primary btn-lg" onClick={pesanSepertiBiasa} disabled={kirim} style={{ width: '100%' }}>
                 <Repeat size={20} aria-hidden="true" /> {kirim ? 'Mengirim...' : 'Pesan seperti biasa'}
@@ -231,13 +231,13 @@ export default function PesanPage() {
     <div style={{ maxWidth: '520px', margin: '0 auto', padding: '16px 16px 120px' }}>
       <header style={{ textAlign: 'center', margin: '8px 0 16px' }}>
         <Droplets size={30} aria-hidden="true" color="var(--c-sky)" />
-        <h1 style={{ fontSize: '1.4rem', fontWeight: 800 }}>{muat.nama}</h1>
-        <p style={{ color: 'var(--text-muted)', fontSize: '0.92rem' }}>{tautan ? `Halo, ${tautan.nama}` : 'Pesan air antar ke rumah'}</p>
-        {terakhir && <p style={{ margin: '6px 0 0', fontSize: '0.9rem' }}><a href={`/pesan/status?s=${terakhir.lacak}`} style={{ color: 'var(--c-sky)', fontWeight: 600 }}>Pantau pesanan terakhir ({terakhir.no})</a></p>}
+        <h1 style={{ fontSize: '1.5rem', fontWeight: 800 }}>{muat.nama}</h1>
+        <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>{tautan ? `Halo, ${tautan.nama}` : 'Pesan air antar ke rumah'}</p>
+        {terakhir && <p style={{ margin: '6px 0 0', fontSize: '0.95rem' }}><a href={`/pesan/status?s=${terakhir.lacak}`} style={{ color: 'var(--c-sky)', fontWeight: 600 }}>Pantau pesanan terakhir ({terakhir.no})</a></p>}
       </header>
 
       <section aria-labelledby="judul-produk" className="glass-card" style={{ padding: '14px', marginBottom: '12px' }}>
-        <h2 id="judul-produk" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>1. Mau pesan apa?</h2>
+        <h2 id="judul-produk" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>1. Mau pesan apa?</h2>
         {produk.map(p => (
           <div key={p.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', padding: '8px 0', borderTop: '1px solid var(--glass-border)' }}>
             <div>
@@ -253,14 +253,14 @@ export default function PesanPage() {
             </div>
           </div>
         ))}
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '8px 0 0' }}>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '8px 0 0' }}>
           Harga di atas harga umum. Total pasti (termasuk ongkir dan harga langganan) kami kabari saat pesanan dikonfirmasi.
         </p>
       </section>
 
       <section aria-labelledby="judul-data" className="glass-card" style={{ padding: '14px', marginBottom: '12px' }}>
-        <h2 id="judul-data" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '4px' }}>2. Diantar ke mana?</h2>
-        <p style={{ fontSize: '0.8rem', color: 'var(--text-muted)', margin: '0 0 8px' }}><span aria-hidden="true" style={{ color: 'var(--c-red)', fontWeight: 800 }}>*</span> wajib diisi</p>
+        <h2 id="judul-data" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '4px' }}>2. Diantar ke mana?</h2>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 8px' }}><span aria-hidden="true" style={{ color: 'var(--c-red)', fontWeight: 800 }}>*</span> wajib diisi</p>
         {!tautan && (
           <>
             <div className="form-group" style={{ marginBottom: '10px' }}>
@@ -280,7 +280,7 @@ export default function PesanPage() {
         <button type="button" className="btn btn-secondary" onClick={pakaiLokasi} style={{ width: '100%' }}>
           <MapPin size={18} aria-hidden="true" /> {lat != null ? 'Perbarui lokasi saya' : 'Pakai lokasi saya (opsional)'}
         </button>
-        {infoLokasi && <p role="status" style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '6px 0 0' }}>{infoLokasi}</p>}
+        {infoLokasi && <p role="status" style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '6px 0 0' }}>{infoLokasi}</p>}
         {/* Jebakan bot: manusia tidak melihat kolom ini */}
         <div aria-hidden="true" style={{ position: 'absolute', left: '-9999px', width: 1, height: 1, overflow: 'hidden' }}>
           <label>Website<input tabIndex={-1} autoComplete="off" value={website} onChange={e => setWebsite(e.target.value)} /></label>
@@ -288,7 +288,7 @@ export default function PesanPage() {
       </section>
 
       <section aria-labelledby="judul-waktu" className="glass-card" style={{ padding: '14px', marginBottom: '12px' }}>
-        <h2 id="judul-waktu" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>3. Kapan diantar?</h2>
+        <h2 id="judul-waktu" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>3. Kapan diantar?</h2>
         <div className="seg-grid" role="radiogroup" aria-label="Waktu antar" style={{ marginBottom: '10px' }}>
           <button type="button" role="radio" aria-checked={waktu === 'secepatnya'} className="seg-btn" onClick={() => setWaktu('secepatnya')}>Secepatnya</button>
           <button type="button" role="radio" aria-checked={waktu === 'jam'} className="seg-btn" onClick={() => setWaktu('jam')}>Jam tertentu</button>
@@ -306,12 +306,12 @@ export default function PesanPage() {
       </section>
 
       <section aria-labelledby="judul-bayar" className="glass-card" style={{ padding: '14px', marginBottom: '12px' }}>
-        <h2 id="judul-bayar" style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>4. Bayar pakai apa?</h2>
+        <h2 id="judul-bayar" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>4. Bayar pakai apa?</h2>
         <div className="seg-grid" role="radiogroup" aria-label="Cara bayar" style={{ marginBottom: '8px' }}>
           <button type="button" role="radio" aria-checked={bayar === 'tunai'} className="seg-btn" onClick={() => setBayar('tunai')}>Tunai saat diantar</button>
           <button type="button" role="radio" aria-checked={bayar === 'transfer'} className="seg-btn" onClick={() => setBayar('transfer')}>Transfer</button>
         </div>
-        <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: 0 }}>
+        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: 0 }}>
           {bayar === 'tunai' ? 'Bayar langsung ke kurir saat air sampai.' : 'Kami kabari total dan cara transfernya lewat WhatsApp setelah pesanan dikonfirmasi.'}
         </p>
       </section>
@@ -320,7 +320,7 @@ export default function PesanPage() {
 
       <div style={{ position: 'fixed', left: 0, right: 0, bottom: 0, padding: '10px 16px calc(10px + env(safe-area-inset-bottom, 0px))', background: 'var(--surface-solid)', borderTop: '1px solid var(--glass-border)' }}>
         <div style={{ maxWidth: '520px', margin: '0 auto' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.9rem', marginBottom: '6px' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', marginBottom: '6px' }}>
             <span>{baris.reduce((a, p) => a + keranjang[p.id], 0)} barang</span>
             <span>Perkiraan produk <strong>{rp(subtotal)}</strong></span>
           </div>

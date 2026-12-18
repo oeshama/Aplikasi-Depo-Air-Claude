@@ -126,13 +126,13 @@ export default function LoginPage() {
               <Droplets size={40} color="#ffffff" />
             )}
           </div>
-          <h1 style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--text-main)' }}>{namaCetak(pengaturan)}</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem', marginTop: '4px' }}>{pengaturan.tagline}</p>
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)' }}>{namaCetak(pengaturan)}</h1>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginTop: '4px' }}>{pengaturan.tagline}</p>
         </div>
 
         {sesiBerakhir && (
           <div role="alert" style={{
-            marginBottom: '16px', padding: '12px 14px', borderRadius: '12px', fontSize: '0.9rem',
+            marginBottom: '16px', padding: '12px 14px', borderRadius: '12px', fontSize: '0.95rem',
             background: 'rgba(245, 158, 11, 0.14)', border: '1px solid rgba(180, 83, 9, 0.4)', color: 'var(--c-amber)'
           }}>
             Sesi login sudah berakhir (batas 12 jam). Silakan login lagi.
@@ -156,7 +156,7 @@ export default function LoginPage() {
                 placeholder="nama@email.com atau nama pengguna"
                 required
               />
-              <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '4px' }}>
+              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>
                 Tanpa email? Cukup ketik nama pengguna dari owner. Aplikasi menambahkan @{DOMAIN_LOGIN} sendiri.
               </div>
             </div>

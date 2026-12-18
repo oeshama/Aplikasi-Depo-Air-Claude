@@ -1,5 +1,6 @@
 'use client';
 
+import { mintaTeks } from '@/lib/dialog';
 import React, { useEffect, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { SetoranOwner, Pengeluaran } from '@/lib/types';
@@ -106,8 +107,8 @@ export default function KeuanganOwnerPage() {
     }
   };
 
-  const handleBatalSetoran = (s: SetoranOwner) => {
-    const alasan = window.prompt(`Batalkan setoran ${fmt(s.nominal)} dari ${s.kasir_nama}? Uangnya kembali dihitung di laci kasir. Alasan (mis. salah setor atau dobel):`, '');
+  const handleBatalSetoran = async (s: SetoranOwner) => {
+    const alasan = await mintaTeks({ judul: `Batalkan setoran ${fmt(s.nominal)} dari ${s.kasir_nama}?`, isi: 'Uangnya kembali dihitung di laci kasir.', label: 'Alasan (mis. salah setor atau dobel)', tombol: 'Batalkan setoran', bahaya: true });
     if (alasan === null) return;
     try {
       AppStore.batalkanSetoranOwner(s.id, alasan);
@@ -167,16 +168,16 @@ export default function KeuanganOwnerPage() {
 
   const kartu = (Icon: typeof Wallet, judul: string, nilai: string, ket: string, warna: string) => (
     <div className="glass-card" style={{ padding: '16px', background: 'var(--inset-60)' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
         <Icon size={15} aria-hidden="true" /> {judul}
       </div>
-      <div style={{ fontSize: '1.35rem', fontWeight: 800, color: warna, marginTop: '4px' }}>{nilai}</div>
+      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: warna, marginTop: '4px' }}>{nilai}</div>
       <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>{ket}</div>
     </div>
   );
 
   const judulBagian = (id: string, teks: string) => (
-    <h2 id={id} style={{ fontSize: '1.05rem', fontWeight: 700, marginBottom: '8px' }}>{teks}</h2>
+    <h2 id={id} style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>{teks}</h2>
   );
 
   const aksiInfo = AKSI.find(a => a.id === aksi);
@@ -222,7 +223,7 @@ export default function KeuanganOwnerPage() {
       <section aria-labelledby="judul-menunggu" style={{ marginBottom: '24px' }}>
         {judulBagian('judul-menunggu', 'Setoran dari kasir')}
         {menunggu.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Tidak ada setoran yang menunggu diterima.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Tidak ada setoran yang menunggu diterima.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
             {menunggu.map(s => {
@@ -234,7 +235,7 @@ export default function KeuanganOwnerPage() {
                     <strong>{s.kasir_nama}</strong>
                     <strong style={{ color: 'var(--c-amber)' }}>{fmt(s.nominal)}</strong>
                   </div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                     {waktu(s.waktu)}{s.saat_tutup ? ' - saat tutup shift' : ''}{s.catatan && !s.saat_tutup ? ` - ${s.catatan}` : ''}
                   </div>
                   <label className="form-label" htmlFor={`terima-${s.id}`} style={{ marginTop: '10px', display: 'block' }}>Uang yang benar-benar diterima (Rp)</label>
@@ -267,7 +268,7 @@ export default function KeuanganOwnerPage() {
       <section aria-labelledby="judul-ambil" style={{ marginBottom: '24px' }}>
         {judulBagian('judul-ambil', 'Ambil uang dari laci')}
         {!shift ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Belum ada shift yang dibuka, jadi belum ada laci yang bisa diambil.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Belum ada shift yang dibuka, jadi belum ada laci yang bisa diambil.</p>
         ) : (
           <div className="glass-card" style={{ padding: '14px' }}>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>
@@ -296,7 +297,7 @@ export default function KeuanganOwnerPage() {
             const hutangBuka = AppStore.getHutangToko().filter(h => h.status !== 'lunas' && (h.sisa_hutang || 0) > 0);
             const total = hutangBuka.reduce((a, h) => a + (h.sisa_hutang || 0), 0);
             return hutangBuka.length === 0 ? (
-              <p style={{ fontSize: '0.88rem', margin: '0 0 10px' }}>Tidak ada hutang toko yang belum lunas.</p>
+              <p style={{ fontSize: '0.85rem', margin: '0 0 10px' }}>Tidak ada hutang toko yang belum lunas.</p>
             ) : (
               <div style={{ marginBottom: '10px' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginBottom: '6px' }}>
@@ -309,15 +310,15 @@ export default function KeuanganOwnerPage() {
                         <strong>{h.nama_pihak}</strong>
                         <strong style={{ color: 'var(--c-red)' }}>{fmt(h.sisa_hutang)}</strong>
                       </div>
-                      <div style={{ color: 'var(--text-muted)', fontSize: '0.78rem' }}>
+                      <div style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}>
                         {new Date(h.tanggal).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' })} - {h.peruntukan}
                         {h.total_dibayar > 0 ? ` - sudah dibayar ${fmt(h.total_dibayar)} dari ${fmt(h.nominal_hutang)}` : ''}
                       </div>
                     </li>
                   ))}
                 </ul>
-                {hutangBuka.length > 8 && <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', marginTop: '6px' }}>dan {hutangBuka.length - 8} lainnya.</div>}
-                <p style={{ fontSize: '0.78rem', color: 'var(--text-muted)', margin: '8px 0 0' }}>Untuk membayar, pakai "Catat pengeluaran" lalu pilih "Bayar hutang toko".</p>
+                {hutangBuka.length > 8 && <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '6px' }}>dan {hutangBuka.length - 8} lainnya.</div>}
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '8px 0 0' }}>Untuk membayar, pakai "Catat pengeluaran" lalu pilih "Bayar hutang toko".</p>
               </div>
             );
           })()}
@@ -354,7 +355,7 @@ export default function KeuanganOwnerPage() {
             {judulBagian('judul-rekening', 'Rekening dan penjualan non-tunai')}
             <div className="glass-card" style={{ padding: '14px' }}>
               {rekening.length === 0 ? (
-                <p style={{ fontSize: '0.88rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>Belum ada rekening. Tambahkan dulu supaya penjualan non-tunai tercatat.</p>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>Belum ada rekening. Tambahkan dulu supaya penjualan non-tunai tercatat.</p>
               ) : (
                 <>
                   <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 8px' }}>Uang dari penjualan non-tunai masuk otomatis ke rekening pilihan ini:</p>
@@ -397,15 +398,15 @@ export default function KeuanganOwnerPage() {
                 </button>
               ))}
             </div>
-            <div style={{ fontSize: '0.9rem', marginBottom: '8px' }}>Saldo: <strong>{fmt(saldoBuku)}</strong></div>
+            <div style={{ fontSize: '0.95rem', marginBottom: '8px' }}>Saldo: <strong>{fmt(saldoBuku)}</strong></div>
             {buku.length === 0 ? (
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Belum ada catatan.</p>
+              <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Belum ada catatan.</p>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
                 {buku.map(b => (
                   <div key={b.id} style={{ border: '1px solid var(--glass-border)', borderRadius: '12px', padding: '8px 12px' }}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
-                      <span style={{ fontSize: '0.88rem' }}>{b.keterangan}</span>
+                      <span style={{ fontSize: '0.85rem' }}>{b.keterangan}</span>
                       <strong style={{ color: b.masuk > 0 ? 'var(--c-green)' : 'var(--c-red)', whiteSpace: 'nowrap' }}>
                         {b.masuk > 0 ? '+' : '-'}{fmt(b.masuk > 0 ? b.masuk : b.keluar)}
                       </strong>
@@ -430,7 +431,7 @@ export default function KeuanganOwnerPage() {
       <section aria-labelledby="judul-riwayat">
         {judulBagian('judul-riwayat', 'Riwayat setoran kasir')}
         {riwayat.length === 0 ? (
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.9rem' }}>Belum ada riwayat.</p>
+          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem' }}>Belum ada riwayat.</p>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
             {riwayat.map(s => {
@@ -441,13 +442,13 @@ export default function KeuanganOwnerPage() {
                     <strong>{s.jenis === 'ambil_owner' ? 'Diambil owner dari laci' : `Dari ${s.kasir_nama}`}</strong>
                     <strong style={{ textDecoration: batal ? 'line-through' : 'none' }}>{fmt(s.status === 'diterima' ? (s.nominal_diterima ?? s.nominal) : s.nominal)}</strong>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                     {waktu(s.waktu)}
                     {batal ? ` - dibatalkan${s.dibatalkan_oleh ? ' oleh ' + s.dibatalkan_oleh : ''}${s.alasan_batal ? ': ' + s.alasan_batal : ''}` : s.diterima_oleh ? ` - diterima ${s.diterima_oleh}` : ''}
                     {s.catatan ? ` - ${s.catatan}` : ''}
                   </div>
                   {!!s.selisih && (
-                    <div style={{ fontSize: '0.8rem', fontWeight: 700, color: s.selisih < 0 ? 'var(--c-red)' : 'var(--c-sky)', marginTop: '2px' }}>
+                    <div style={{ fontSize: '0.85rem', fontWeight: 700, color: s.selisih < 0 ? 'var(--c-red)' : 'var(--c-sky)', marginTop: '2px' }}>
                       Selisih {fmt(s.selisih)} (diserahkan {fmt(s.nominal)})
                     </div>
                   )}
@@ -478,7 +479,7 @@ export default function KeuanganOwnerPage() {
                   style={{ textAlign: 'left', minHeight: '56px', padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--glass-border)', background: 'var(--w-5)', color: 'inherit', cursor: 'pointer' }}
                 >
                   <span style={{ display: 'block', fontWeight: 700 }}>{a.judul}</span>
-                  <span style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)' }}>{a.desk}</span>
+                  <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{a.desk}</span>
                 </button>
               ))}
             </div>

@@ -1,5 +1,6 @@
 'use client';
 
+import { konfirmasi } from '@/lib/dialog';
 import React, { useState, useEffect } from 'react';
 import { Kontak, TipeKontak, Pesanan, PengaturanDepo, ZoneOngkir, Produk } from '@/lib/types';
 import ZonaSelect from '@/components/ZonaSelect';
@@ -8,14 +9,16 @@ import LokasiField from '@/components/LokasiField';
 import { koordinatValid, urlGoogleMaps } from '@/lib/geo';
 import { kelompokHpGanda } from '@/lib/sebaran';
 import { AppStore } from '@/lib/store';
-import { Download, Users, UserPlus, Phone, MapPin, Search, Edit3, Trash2, Shield, X, Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Download, Users, UserPlus, Phone, MapPin, Search, Edit3, Trash2, Shield, X, Check, ChevronDown } from 'lucide-react';
+
+const BARIS = 25;
 
 export default function AdminKontakPage() {
   const [kontakList, setKontakList] = useState<Kontak[]>([]);
   const [pesananList, setPesananList] = useState<Pesanan[]>([]);
   const [pengaturan, setPengaturan] = useState<PengaturanDepo>(AppStore.getPengaturan());
   const [search, setSearch] = useState('');
-  const [isExpanded, setIsExpanded] = useState(false);
+  const [tampil, setTampil] = useState(BARIS); // daftar ditambah sedikit demi sedikit supaya HP tidak berat
   const [showEkspor, setShowEkspor] = useState(false);
   
   // Modal / Form state
@@ -106,9 +109,9 @@ export default function AdminKontakPage() {
     setShowModal(true);
   };
 
-  const handleDelete = (id: string, namaKontak: string) => {
-    if (confirm(`Apakah Anda yakin ingin menghapus data kontak "${namaKontak}"?`)) {
-      const updated = kontakList.filter(k => k.id !== id);
+  const handleDelete = async (id: string, namaKontak: string) => {
+    if (await konfirmasi({ judul: `Hapus ${namaKontak}?`, isi: 'Data pelanggan ini dihapus permanen. Riwayat pesanannya tetap ada.', tombol: 'Hapus', bahaya: true })) {
+      const updated = AppStore.getKontak().filter(k => k.id !== id);
       setKontakList(updated);
       AppStore.saveKontak(updated);
     }
@@ -181,8 +184,8 @@ export default function AdminKontakPage() {
       {/* Header Bar */}
       <div className="glass-card animate-fade-in" style={{ padding: '24px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '16px' }}>
         <div>
-          <h1 style={{ fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Users size={24} color="#0284c7" /> Manajemen Pelanggan & Reseller
+          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <Users size={24} color="#0284c7" aria-hidden="true" /> Pelanggan & Reseller
           </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
             Kelola data kontak, nomor WhatsApp, alamat pengiriman, dan catatan limit hutang.
@@ -218,7 +221,7 @@ export default function AdminKontakPage() {
 
       {/* Modal Form Add/Edit */}
       {showModal && (
-        <div style={{
+        <div data-lapis style={{
           position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
           background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 9999, padding: '16px', overflowY: 'auto'
@@ -228,8 +231,8 @@ export default function AdminKontakPage() {
             border: '1px solid var(--glass-border)', boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.8)'
           }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '20px' }}>
-              <h3 style={{ fontSize: '1.2rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                {editingId ? 'Edit Data Kontak Pelanggan' : 'Tambah Kontak Pelanggan / Reseller'}
+              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)' }}>
+                {editingId ? 'Ubah Data Pelanggan' : 'Tambah Kontak Pelanggan / Reseller'}
               </h3>
               <button aria-label="Tutup" type="button" onClick={() => setShowModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
                 <X size={20} />
@@ -279,7 +282,7 @@ export default function AdminKontakPage() {
                 <summary style={{ cursor: 'pointer', fontWeight: 600, minHeight: '48px', display: 'flex', alignItems: 'center' }}>
                   Harga khusus (opsional){(() => { const n = produkList.filter(p => hargaInput[p.id] !== undefined && hargaInput[p.id] !== p.harga_tempat).length; return n > 0 ? ` - ${n} produk` : ''; })()}
                 </summary>
-                <p style={{ fontSize: '0.82rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
+                <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
                   Awalnya semua mengikuti harga umum. Ganti angka produk yang harganya khusus untuk pelanggan ini. Di kasir, harga ini dipakai otomatis saat pelanggan dipilih.
                 </p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', paddingBottom: '12px' }}>
@@ -287,9 +290,9 @@ export default function AdminKontakPage() {
                     const berbeda = hargaInput[p.id] !== undefined && hargaInput[p.id] !== p.harga_tempat;
                     return (
                       <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: '10px', justifyContent: 'space-between' }}>
-                        <label htmlFor={`harga-${p.id}`} style={{ flex: 1, minWidth: 0, fontSize: '0.9rem' }}>
+                        <label htmlFor={`harga-${p.id}`} style={{ flex: 1, minWidth: 0, fontSize: '0.95rem' }}>
                           <span style={{ display: 'block', fontWeight: 600 }}>{p.nama_produk}</span>
-                          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Harga umum {AppStore.formatRupiah(p.harga_tempat)}</span>
+                          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Harga umum {AppStore.formatRupiah(p.harga_tempat)}</span>
                         </label>
                         <input
                           id={`harga-${p.id}`}
@@ -368,12 +371,7 @@ export default function AdminKontakPage() {
           </p>
         ) : (
           <>
-            <div style={{ 
-              overflowX: 'auto', 
-              maxHeight: isExpanded ? '400px' : 'auto', 
-              overflowY: isExpanded ? 'auto' : 'hidden',
-              borderRadius: '8px'
-            }}>
+            <div className="tabel-shift-lebar" style={{ overflowX: 'auto', borderRadius: '8px' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.85rem', color: 'var(--text-main)' }}>
                 <thead>
                   <tr style={{ borderBottom: '1px solid var(--glass-border)', textAlign: 'left', color: 'var(--text-muted)', fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', position: 'sticky', top: 0, background: 'var(--surface-solid)', zIndex: 1 }}>
@@ -389,7 +387,7 @@ export default function AdminKontakPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {(isExpanded ? filtered : filtered.slice(0, 1)).map((kontak, idx) => {
+                  {filtered.slice(0, tampil).map((kontak, idx) => {
                     const isDebt = (kontak.hutang_saat_ini || 0) > 0;
                     return (
                       <tr 
@@ -403,7 +401,7 @@ export default function AdminKontakPage() {
                       >
                         {/* Tipe Badge */}
                         <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
-                          <span className={`badge ${kontak.tipe === 'reseller' ? 'badge-warning' : 'badge-primary'}`} style={{ padding: '2px 8px', fontSize: '0.7rem' }}>
+                          <span className={`badge ${kontak.tipe === 'reseller' ? 'badge-warning' : 'badge-primary'}`} style={{ padding: '2px 8px', fontSize: '0.75rem' }}>
                             {kontak.tipe.toUpperCase()}
                           </span>
                         </td>
@@ -431,14 +429,14 @@ export default function AdminKontakPage() {
 
                         {/* Zona Ongkir */}
                         <td style={{ padding: '8px 12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                          {zonaList.find(z => z.id === kontak.zona_id)?.nama_zona || <span className="badge badge-warning" style={{ padding: '2px 8px', fontSize: '0.7rem' }}>Belum ada zona</span>}
+                          {zonaList.find(z => z.id === kontak.zona_id)?.nama_zona || <span className="badge badge-warning" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>Belum ada zona</span>}
                         </td>
 
                         {/* Lokasi di peta */}
                         <td style={{ padding: '8px 12px', whiteSpace: 'nowrap' }}>
                           {koordinatValid(kontak.lat, kontak.lng)
-                            ? <a href={urlGoogleMaps(kontak.lat as number, kontak.lng as number)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c-sky)', fontWeight: 600 }}>Lihat peta</a>
-                            : <span className="badge badge-warning" style={{ padding: '2px 8px', fontSize: '0.7rem' }}>Belum ada</span>}
+                            ? <a href={urlGoogleMaps(kontak.lat as number, kontak.lng as number)} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c-sky)', fontWeight: 600, display: 'inline-flex', alignItems: 'center', minHeight: '32px' }}>Lihat peta</a>
+                            : <span className="badge badge-warning" style={{ padding: '2px 8px', fontSize: '0.75rem' }}>Belum ada</span>}
                         </td>
 
                         {/* Hutang Aktif */}
@@ -458,18 +456,19 @@ export default function AdminKontakPage() {
                               onClick={() => openEditModal(kontak)} 
                               className="btn btn-secondary btn-sm" 
                               style={{ padding: '4px 8px', fontSize: '0.75rem' }} 
-                              title="Edit Data Kontak"
+                              title="Ubah data pelanggan"
                             >
-                              <Edit3 size={13} /> Edit
+                              <Edit3 size={13} aria-hidden="true" /> Ubah
                             </button>
-                            <button 
+                            {kontak.id !== 'kt-1' && <button 
                               onClick={() => handleDelete(kontak.id, kontak.nama)} 
                               className="btn btn-danger btn-sm" 
                               style={{ padding: '4px 8px', fontSize: '0.75rem' }} 
-                              title="Hapus Kontak"
+                              title="Hapus pelanggan"
+                              aria-label={`Hapus ${kontak.nama}`}
                             >
-                              <Trash2 size={13} />
-                            </button>
+                              <Trash2 size={13} aria-hidden="true" />
+                            </button>}
                           </div>
                         </td>
                       </tr>
@@ -479,35 +478,52 @@ export default function AdminKontakPage() {
               </table>
             </div>
 
-            {/* Click to Expand / Scroll Toggle Button */}
-            {filtered.length > 1 && (
-              <button 
-                type="button" 
-                onClick={() => setIsExpanded(!isExpanded)} 
-                className="btn btn-secondary btn-sm" 
-                style={{ 
-                  width: '100%', 
-                  marginTop: '12px', 
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center', 
-                  gap: '8px',
-                  padding: '10px', 
-                  fontWeight: 700,
-                  background: isExpanded ? 'rgba(2, 132, 199, 0.2)' : 'var(--inset-80)',
-                  border: '1px solid var(--glass-border)',
-                  color: 'var(--c-sky)'
-                }}
-              >
-                {isExpanded ? (
-                  <>
-                    <ChevronUp size={16} /> Ciutkan / Sembunyikan (Tampilkan 1 Baris Utama)
-                  </>
-                ) : (
-                  <>
-                    <ChevronDown size={16} /> Klik Untuk Buka &amp; Scroll Seluruh Daftar ({filtered.length} Pelanggan)
-                  </>
-                )}
+            {/* HP: satu kartu per pelanggan */}
+            <div className="kartu-shift-sempit">
+              {filtered.slice(0, tampil).map(kontak => {
+                const hutang = kontak.hutang_saat_ini || 0;
+                const zona = zonaList.find(z => z.id === kontak.zona_id)?.nama_zona;
+                const adaLokasi = koordinatValid(kontak.lat, kontak.lng);
+                return (
+                  <article key={kontak.id} aria-label={kontak.nama} style={{ border: '1px solid var(--glass-border)', borderRadius: '14px', padding: '12px 14px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '8px' }}>
+                      <strong style={{ fontSize: '1rem', color: 'var(--text-main)', minWidth: 0, overflowWrap: 'anywhere' }}>{kontak.nama}</strong>
+                      {kontak.tipe === 'reseller' && <span className="badge badge-warning" style={{ flexShrink: 0 }}>Reseller</span>}
+                    </div>
+                    <div style={{ display: 'grid', gap: '4px', marginTop: '6px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                      <span style={{ display: 'flex', gap: '6px' }}><Phone size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" /> {kontak.no_hp && kontak.no_hp !== '-' ? kontak.no_hp : 'Nomor belum diisi'}</span>
+                      <span style={{ display: 'flex', gap: '6px' }}><MapPin size={15} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" /> <span style={{ overflowWrap: 'anywhere' }}>{kontak.alamat || 'Alamat belum diisi'}</span></span>
+                    </div>
+                    {kontak.id !== 'kt-1' && <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginTop: '8px' }}>
+                      <span className={`badge ${zona ? 'badge-secondary' : 'badge-warning'}`}>{zona || 'Belum ada zona'}</span>
+                      {!adaLokasi && <span className="badge badge-warning">Belum ada lokasi</span>}
+                    </div>}
+                    {(hutang > 0 || (kontak.limit_hutang || 0) > 0) && (
+                      <div style={{ marginTop: '8px', fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                        Hutang <strong style={{ color: hutang > 0 ? 'var(--c-red)' : 'var(--c-green)' }}>{AppStore.formatRupiah(hutang)}</strong> dari batas {AppStore.formatRupiah(kontak.limit_hutang || 0)}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: '8px', marginTop: '10px' }}>
+                      <button type="button" className="btn btn-secondary btn-sm" style={{ flex: 1 }} onClick={() => openEditModal(kontak)}>
+                        <Edit3 size={16} aria-hidden="true" /> Ubah
+                      </button>
+                      {adaLokasi && (
+                        <a className="btn btn-secondary btn-sm" style={{ flex: 1 }} href={urlGoogleMaps(kontak.lat as number, kontak.lng as number)} target="_blank" rel="noopener noreferrer">
+                          <MapPin size={16} aria-hidden="true" /> Peta
+                        </a>
+                      )}
+                      {kontak.id !== 'kt-1' && <button type="button" className="btn btn-secondary btn-sm" style={{ color: 'var(--c-red)', minWidth: '48px' }} aria-label={`Hapus ${kontak.nama}`} onClick={() => handleDelete(kontak.id, kontak.nama)}>
+                        <Trash2 size={18} aria-hidden="true" />
+                      </button>}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {filtered.length > tampil && (
+              <button type="button" onClick={() => setTampil(t => t + BARIS)} className="btn btn-secondary" style={{ width: '100%', marginTop: '12px' }}>
+                <ChevronDown size={18} aria-hidden="true" /> Tampilkan lagi ({filtered.length - tampil} pelanggan tersisa)
               </button>
             )}
           </>

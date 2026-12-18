@@ -36,12 +36,12 @@ export default function PesananOnlinePanel({ mode }: { mode: 'kasir' | 'penganta
       <div key={pm.id} style={{ borderTop: '1px solid var(--glass-border)', padding: '10px 0' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', flexWrap: 'wrap' }}>
           <strong>{pm.nama} <span style={{ fontWeight: 600, color: 'var(--text-muted)' }}>({pm.no})</span></strong>
-          <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
             {mode === 'pengantar' && pm.estimasi_tiba ? `Estimasi ${jamLokal(pm.estimasi_tiba)}` : `Masuk ${jamLokal(pm.waktu)}`}
           </span>
         </div>
-        <ul style={{ margin: '4px 0 4px 18px', fontSize: '0.92rem' }}>{pm.items.map(i => <li key={i.produk_id}>{i.jumlah} {i.nama_produk}</li>)}</ul>
-        <div style={{ display: 'grid', gap: '3px', fontSize: '0.86rem' }}>
+        <ul style={{ margin: '4px 0 4px 18px', fontSize: '0.95rem' }}>{pm.items.map(i => <li key={i.produk_id}>{i.jumlah} {i.nama_produk}</li>)}</ul>
+        <div style={{ display: 'grid', gap: '3px', fontSize: '0.85rem' }}>
           <span style={{ display: 'flex', gap: '6px', alignItems: 'flex-start' }}>
             <MapPin size={14} aria-hidden="true" style={{ marginTop: 3, flexShrink: 0 }} /> {pm.alamat}
             {pm.lat != null && <a href={`https://www.google.com/maps?q=${pm.lat},${pm.lng}`} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--c-sky)', marginLeft: 4, fontWeight: 600 }}>Peta</a>}
@@ -69,7 +69,7 @@ export default function PesananOnlinePanel({ mode }: { mode: 'kasir' | 'penganta
         <h2 id={`judul-online-${mode}`} style={{ fontSize: '1rem', fontWeight: 800, display: 'flex', alignItems: 'center', gap: '8px', margin: 0 }}>
           <Globe size={18} aria-hidden="true" />
           {mode === 'kasir' ? 'Pesanan online menunggu konfirmasi' : 'Pesanan online untuk diantar'}
-          <span aria-label={`${daftar.length} pesanan`} style={{ minWidth: '22px', height: '22px', padding: '0 7px', borderRadius: '11px', background: '#dc2626', color: '#ffffff', fontSize: '0.78rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{daftar.length}</span>
+          <span aria-label={`${daftar.length} pesanan`} style={{ minWidth: '22px', height: '22px', padding: '0 7px', borderRadius: '11px', background: '#dc2626', color: '#ffffff', fontSize: '0.85rem', fontWeight: 800, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>{daftar.length}</span>
         </h2>
         {mode === 'kasir' && (
           <a href="/kasir/pesanan-masuk" className="btn btn-primary btn-sm">Proses pesanan <ChevronRight size={14} aria-hidden="true" /></a>
