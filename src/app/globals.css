@@ -768,6 +768,44 @@ button.kartu-angka { cursor: pointer; }
   .daftar-antaran .aksi .btn { padding: 8px 6px; flex: 0 1 auto; min-width: 88px; line-height: 1.2; white-space: normal; }
 }
 
+/* Keuangan Owner */
+.keu-total { font-size: 1.8rem; font-weight: 800; color: var(--text-main); line-height: 1.25; margin: 2px 0 8px; overflow-wrap: anywhere; }
+.rincian-ringkasan li small { display: block; font-size: 0.85rem; color: var(--text-muted); }
+.keu-kosong { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
+.keu-kepala { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 4px; }
+.keu-kepala .judul-ringkasan { margin: 0; }
+.keu-kepala .btn { flex-shrink: 0; }
+.keu-daftar { list-style: none; margin: 0; padding: 0; }
+.keu-daftar li { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding: 10px 0; border-top: 1px solid var(--glass-border); font-size: 0.95rem; color: var(--text-2); }
+.keu-daftar li:first-child { border-top: 0; }
+.keu-daftar li > div { min-width: 0; overflow-wrap: anywhere; }
+.keu-daftar li > div + div { flex-shrink: 0; }
+.keu-daftar strong { white-space: nowrap; color: var(--text-main); }
+.keu-daftar small { display: block; font-size: 0.85rem; color: var(--text-muted); }
+.seg-tiga { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.seg-tiga .seg-btn { padding-left: 6px; padding-right: 6px; }
+.keu-dobel { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 2px; font-size: 0.85rem; color: var(--text-muted); }
+.keu-dobel .btn { flex-shrink: 0; }
+.aksi-keuangan { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.aksi-keuangan button {
+  display: flex; align-items: center; gap: 10px; min-height: 52px; padding: 10px 14px; text-align: left; border-radius: 12px;
+  border: 1px solid var(--input-border); background: var(--w-5); color: var(--text-main); font: inherit; font-size: 0.95rem; font-weight: 600; cursor: pointer;
+}
+.aksi-keuangan button:hover { background: var(--w-10); }
+.aksi-keuangan svg { flex-shrink: 0; color: var(--c-primary); }
+.setoran-tunggu { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; border-top: 1px solid rgba(245, 158, 11, 0.35); }
+.setoran-tunggu:first-of-type { border-top: 0; }
+.setoran-kepala { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; color: var(--text-main); }
+.setoran-kepala small { display: block; font-size: 0.85rem; color: var(--text-3); }
+.setoran-jumlah { font-size: 1.25rem; white-space: nowrap; }
+.setoran-tombol { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 768px) {
+  .aksi-keuangan { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .aksi-keuangan button { padding: 10px; gap: 8px; font-size: 0.85rem; }
+  .setoran-tombol .btn { flex: 1 1 auto; padding-left: 12px; padding-right: 12px; font-size: 0.85rem; }
+  .setoran-tombol .btn-success { font-size: 0.95rem; }
+}
+
 /* Tab dashboard: rata, muat di HP tanpa digeser */
 .tab-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; padding: 6px; }
 .tab-tombol {

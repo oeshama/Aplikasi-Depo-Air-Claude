@@ -1,13 +1,13 @@
 'use client';
 
 import { konfirmasi } from '@/lib/dialog';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AppStore } from '@/lib/store';
 import { X, HandCoins, Check } from 'lucide-react';
 
 // Owner memberi uang pegangan ke kasir (boleh sebelum kasir buka shift), memantau sisanya, dan menerima sisa yang dikembalikan.
-export default function PeganganOwnerSection() {
-  const [buka, setBuka] = useState<boolean>(false);
+// Formulirnya dibuka dari tombol "Uang pegangan" di halaman; kartunya hanya tampil kalau ada uang yang sedang dipegang atau menunggu.
+export default function PeganganOwnerSection({ buka, onTutup }: { buka: boolean; onTutup: () => void }) {
   const [kasirId, setKasirId] = useState<string>('');
   const [nominal, setNominal] = useState<number>(0);
   const [tujuan, setTujuan] = useState<string>('');
@@ -18,31 +18,32 @@ export default function PeganganOwnerSection() {
   const semua = AppStore.getUangPegangan();
   const kembaliMenunggu = semua.filter(x => x.jenis === 'kembali' && x.status === 'menunggu');
   const beriMenunggu = semua.filter(x => x.jenis === 'beri' && x.status === 'menunggu');
-  const riwayat = semua.filter(x => x.status !== 'menunggu').slice(0, 8);
   const pemegang = kasirList.map(k => ({ ...k, saldo: AppStore.getSaldoPegangan(k.id) })).filter(k => k.saldo > 0);
 
   const jalankan = (fn: () => void, sukses: string): boolean => {
     try { fn(); alert(sukses); return true; } catch (err: any) { alert(err.message || 'Gagal menyimpan.'); return false; }
   };
 
-  const bukaForm = () => { setKasirId(kasirList[0]?.id || ''); setNominal(0); setTujuan(''); setBuka(true); };
+  // Isian selalu mulai kosong setiap kali formulir dibuka
+  useEffect(() => {
+    if (!buka) return;
+    setKasirId(AppStore.getUsers().find(u => u.role === 'kasir' && u.aktif)?.id || '');
+    setNominal(0);
+    setTujuan('');
+  }, [buka]);
   const kirim = () => {
     const k = kasirList.find(u => u.id === kasirId);
     if (!k) { alert('Pilih kasir yang akan menerima uang.'); return; }
-    if (jalankan(() => { AppStore.beriUangPegangan({ id: k.id, nama: k.nama }, nominal, tujuan); }, `${fmt(nominal)} dicatat keluar dari kas besar untuk ${k.nama}. Kasir tinggal menerimanya di aplikasi.`)) setBuka(false);
+    if (jalankan(() => { AppStore.beriUangPegangan({ id: k.id, nama: k.nama }, nominal, tujuan); }, `${fmt(nominal)} dicatat keluar dari kas besar untuk ${k.nama}. Kasir tinggal menerimanya di aplikasi.`)) onTutup();
   };
 
-  return (
-    <section aria-labelledby="judul-pegangan" style={{ marginBottom: '24px' }}>
-      <h2 id="judul-pegangan" style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '8px' }}>Uang pegangan kasir</h2>
-      <div className="glass-card" style={{ padding: '14px' }}>
-        <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
-          Uang dari kas besar yang dipegang kasir di luar laci, mis. untuk beli air baku. Boleh diberikan sebelum kasir buka shift. Tidak memengaruhi hitungan laci.
-        </p>
-        <button type="button" className="btn btn-primary btn-lg" onClick={bukaForm} style={{ width: '100%' }}>
-          <HandCoins size={20} aria-hidden="true" /> Beri uang pegangan
-        </button>
+  const adaIsi = kembaliMenunggu.length > 0 || beriMenunggu.length > 0 || pemegang.length > 0;
 
+  return (
+    <>
+      {adaIsi && (
+      <section className="glass-card" aria-labelledby="judul-pegangan" style={{ padding: '16px 18px', marginBottom: '16px' }}>
+        <h2 id="judul-pegangan" className="judul-ringkasan" style={{ marginBottom: 0 }}>Uang pegangan kasir</h2>
         {kembaliMenunggu.map(x => (
           <div key={x.id} style={{ marginTop: '12px', padding: '10px', borderRadius: '12px', border: '1px solid var(--c-amber)' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px' }}>
@@ -79,24 +80,15 @@ export default function PeganganOwnerSection() {
           </div>
         )}
 
-        {riwayat.length > 0 && (
-          <details style={{ marginTop: '12px' }}>
-            <summary style={{ cursor: 'pointer', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Riwayat terakhir</summary>
-            {riwayat.map(x => (
-              <div key={x.id} style={{ fontSize: '0.85rem', padding: '4px 0', color: 'var(--text-muted)' }}>
-                {waktu(x.waktu)} - {x.jenis === 'beri' ? `Diberi ke ${x.kasir_nama}` : `Sisa dari ${x.kasir_nama}`} {fmt(x.nominal)}{x.status === 'dibatalkan' ? ' (dibatalkan)' : ''}
-              </div>
-            ))}
-          </details>
-        )}
-      </div>
+      </section>
+      )}
 
       {buka && (
-        <div className="sheet-overlay" onClick={() => setBuka(false)}>
+        <div className="sheet-overlay" onClick={onTutup}>
           <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="judul-beri-pegangan" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-header">
               <h2 id="judul-beri-pegangan" className="sheet-title">Beri uang pegangan</h2>
-              <button type="button" className="icon-btn" aria-label="Tutup" onClick={() => setBuka(false)}><X size={20} aria-hidden="true" /></button>
+              <button type="button" className="icon-btn" aria-label="Tutup" onClick={onTutup}><X size={20} aria-hidden="true" /></button>
             </div>
             {kasirList.length === 0 ? (
               <p style={{ color: 'var(--c-amber)' }}>Belum ada akun kasir yang aktif.</p>
@@ -125,6 +117,26 @@ export default function PeganganOwnerSection() {
           </div>
         </div>
       )}
-    </section>
+    </>
+  );
+}
+
+// Riwayat uang pegangan yang sudah selesai (tab Riwayat)
+export function RiwayatPegangan() {
+  const fmt = (n: number) => AppStore.formatRupiah(n);
+  const riwayat = AppStore.getUangPegangan().filter(x => x.status !== 'menunggu').slice(0, 20);
+  if (riwayat.length === 0) return <p className="keu-kosong">Belum ada uang pegangan yang diberikan.</p>;
+  return (
+    <ul className="keu-daftar">
+      {riwayat.map(x => (
+        <li key={x.id} style={{ opacity: x.status === 'dibatalkan' ? 0.6 : 1 }}>
+          <div>
+            <span>{x.jenis === 'beri' ? `Diberikan ke ${x.kasir_nama}` : `Sisa dari ${x.kasir_nama}`}</span>
+            <small>{new Date(x.waktu).toLocaleString('id-ID', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}{x.tujuan ? ` - ${x.tujuan}` : ''}{x.status === 'dibatalkan' ? ' - dibatalkan' : ''}</small>
+          </div>
+          <strong style={{ textDecoration: x.status === 'dibatalkan' ? 'line-through' : 'none' }}>{fmt(x.nominal)}</strong>
+        </li>
+      ))}
+    </ul>
   );
 }

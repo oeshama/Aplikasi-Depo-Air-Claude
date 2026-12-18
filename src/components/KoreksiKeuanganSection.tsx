@@ -32,7 +32,7 @@ const LABEL_MUTASI: Record<string, string> = {
   transfer_rekening: 'Transfer antar rekening', modal_laci: 'Modal untuk laci kasir', koreksi: 'Koreksi saldo'
 };
 
-export default function KoreksiKeuanganSection() {
+export default function KoreksiKeuanganSection({ onJumlahDobel }: { onJumlahDobel?: (n: number) => void }) {
   const [, setTick] = useState(0);
   const [buka, setBuka] = useState<boolean>(false);
   const [hari, setHari] = useState<number>(14);
@@ -157,14 +157,16 @@ export default function KoreksiKeuanganSection() {
     }
   };
 
+  useEffect(() => { onJumlahDobel?.(jumlahDobel); }, [jumlahDobel, onJumlahDobel]);
+
   const pilihPreset = (n: number) => { setHari(n); setDari(''); setSampai(''); setTampil(PER_HALAMAN); };
 
   return (
-    <section aria-labelledby="judul-koreksi" style={{ marginBottom: '24px' }}>
-      <h2 id="judul-koreksi" style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', margin: '0 0 8px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-        <Wrench size={18} aria-hidden="true" /> Koreksi setoran dan pengeluaran (dobel atau salah catat)
+    <section className="glass-card" aria-labelledby="judul-koreksi" style={{ padding: '16px 18px', marginBottom: '16px' }}>
+      <h2 id="judul-koreksi" className="judul-ringkasan">
+        <Wrench size={18} aria-hidden="true" /> Koreksi catatan yang dobel atau salah
       </h2>
-      <div className="glass-card" style={{ padding: '14px' }}>
+      <div>
         <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', margin: '0 0 10px' }}>
           Untuk membatalkan catatan uang yang sudah tercatat, misalnya karena dobel atau salah: setoran, pengeluaran, modal untuk laci, uang pegangan kasir, setor atau tarik bank, transfer antar rekening, dan koreksi saldo. Rentang: {teksRentang}.
           {jumlahDobel > 0 && <strong style={{ color: 'var(--c-red)' }}> Ada {jumlahDobel} catatan yang kemungkinan dobel.</strong>}
