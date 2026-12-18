@@ -11,20 +11,19 @@ import { AppStore } from '@/lib/store';
 import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import KartuTarget from '@/components/KartuTarget';
 import { rentangTerakhirSelesai } from '@/lib/laporan';
-import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, PeriodeTarget, JenisTarget } from '@/lib/target';
+import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, JenisTarget } from '@/lib/target';
+import { PeriodeFilter, dalamRentang, dasarTarget, deretOmzet, labelPeriode, rentangPembanding, rentangPeriode, teksTanggalPeriode } from '@/lib/periode';
+import PilihPeriode from '@/components/PilihPeriode';
+import GrafikOmzet from '@/components/GrafikOmzet';
 import { ambilFotoMeter } from '@/lib/sync';
 import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
-import { 
-  LayoutDashboard, TrendingUp, ShoppingBag, AlertTriangle, 
-  Users, Droplets, ArrowUpRight, DollarSign, Clock, Wrench, 
-  Truck, Package, CheckCircle, RotateCcw, Calendar, Target, 
-  PieChart, FileText, Lightbulb, AlertCircle, ArrowDownRight,
-  BellOff, Volume2, TrendingDown, Banknote, Trash2, Coffee, Eye, ChevronRight, UserCheck, BookOpen, Check, X,
-  Search, History as HistoryIcon, Receipt
+import {
+  LayoutDashboard, AlertTriangle, Users, Droplets, ArrowUpRight, Clock, Truck,
+  Package, CheckCircle, RotateCcw, Target, PieChart, AlertCircle, ArrowDownRight,
+  BellOff, Volume2, TrendingDown, Banknote, Trash2, Eye, UserCheck,
+  Check, X, Search, History as HistoryIcon, Receipt
 } from 'lucide-react';
-
-type PeriodeFilter = 'harian' | 'mingguan' | 'bulanan' | 'tahunan' | 'semua';
 
 const JENIS_TARGET: { id: JenisTarget; label: string; satuan: string }[] = [
   { id: 'omzet', label: 'Omzet', satuan: 'Rp' },
@@ -53,6 +52,17 @@ export default function OwnerDashboardPage() {
   useEffect(() => () => bukaTabDashboard('overview'), []); // kembali ke dashboard selalu mulai dari Ringkasan
 
   const [periode, setPeriode] = useState<PeriodeFilter>('harian');
+  const [kustomDari, setKustomDari] = useState<string>('');
+  const [kustomSampai, setKustomSampai] = useState<string>('');
+  const [semuaAntaran, setSemuaAntaran] = useState<boolean>(false); // daftar antaran di Ringkasan: 5 teratas atau semua
+  const pilihPeriode = (p: PeriodeFilter) => {
+    if (p === 'kustom' && !kustomDari && !kustomSampai) {
+      const hariIni = AppStore.tanggalHariIni();
+      setKustomDari(hariIni.slice(0, 8) + '01');
+      setKustomSampai(hariIni);
+    }
+    setPeriode(p);
+  };
   const [laporanDitutup, setLaporanDitutup] = useState<string[]>([]);
   useEffect(() => { try { setLaporanDitutup(JSON.parse(localStorage.getItem('depo_laporan_ditutup') || '[]')); } catch { /* abaikan */ } }, []);
   const tutupPengingatLaporan = (kunci: string) => { const baru = [...laporanDitutup, kunci].slice(-20); setLaporanDitutup(baru); try { localStorage.setItem('depo_laporan_ditutup', JSON.stringify(baru)); } catch { /* abaikan */ } };
@@ -476,7 +486,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const getSnoozeRemainingMinutes = (id: string) => {
     const until = snoozedUntilMap[id];
     if (!until || nowTick >= until) return 0;
-    return Math.max(1, Math.ceil((until - nowTick) / (1000 * 60)));
+    return Math.min(snoozeMins, Math.max(1, Math.ceil((until - nowTick) / (1000 * 60))));
   };
 
   const hasActiveAlarm = isAlarmEnabled && (delayedPending.some(p => !isOrderMuted(p.id) && !isOrderSnoozed(p.id)) || hasWaterStockAlarmAudio);
@@ -524,63 +534,13 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     setMutedIds(prev => prev.filter(mId => !allDelayedIds.includes(mId)));
   };
 
-  // Filter Pesanan based on selected Timeframe
-  const getFilteredPesanan = () => {
-    const now = new Date();
-    return (pesananList || []).filter(p => {
-      if (!p || !p.created_at) return false;
-      const pDate = new Date(p.created_at);
-      if (periode === 'harian') {
-        return pDate.toDateString() === now.toDateString();
-      } else if (periode === 'mingguan') {
-        const diffTime = Math.abs(now.getTime() - pDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        return diffDays <= 7;
-      } else if (periode === 'bulanan') {
-        return pDate.getMonth() === now.getMonth() && pDate.getFullYear() === now.getFullYear();
-      } else if (periode === 'tahunan') {
-        return pDate.getFullYear() === now.getFullYear();
-      }
-      return true; // 'semua'
-    });
-  };
+  // Rentang tanggal periode terpilih (null = semua waktu). Semua angka di halaman ini memakai rentang yang sama.
+  const rentang = rentangPeriode(periode, kustomDari, kustomSampai);
+  const namaPeriode = labelPeriode(periode, rentang);
+  const pembanding = rentangPembanding(periode, rentang);
 
-  const getFilteredPengeluaran = () => {
-    const now = new Date();
-    return (pengeluaranList || []).filter(p => {
-      if (!p || !p.tanggal) return false;
-      const pDate = new Date(p.tanggal);
-      if (periode === 'harian') {
-        return pDate.toDateString() === now.toDateString();
-      } else if (periode === 'mingguan') {
-        const diffTime = Math.abs(now.getTime() - pDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        return diffDays <= 7;
-      } else if (periode === 'bulanan') {
-        return pDate.getMonth() === now.getMonth() && pDate.getFullYear() === now.getFullYear();
-      } else if (periode === 'tahunan') {
-        return pDate.getFullYear() === now.getFullYear();
-      }
-      return true;
-    });
-  };
-
-  // Setoran kurir yang diterima kasir pada periode terpilih
-  const getFilteredSetoran = () => {
-    const now = new Date();
-    return (setoranList || []).filter(s => {
-      if (!s || !s.tanggal || s.dibatalkan) return false;
-      const sDate = new Date(s.tanggal);
-      if (periode === 'harian') return sDate.toDateString() === now.toDateString();
-      if (periode === 'mingguan') return Math.ceil(Math.abs(now.getTime() - sDate.getTime()) / (1000 * 60 * 60 * 24)) <= 7;
-      if (periode === 'bulanan') return sDate.getMonth() === now.getMonth() && sDate.getFullYear() === now.getFullYear();
-      if (periode === 'tahunan') return sDate.getFullYear() === now.getFullYear();
-      return true;
-    });
-  };
-
-  const filteredPesanan = getFilteredPesanan();
-  const filteredPengeluaran = getFilteredPengeluaran();
+  const filteredPesanan = (pesananList || []).filter(p => p && dalamRentang(p.created_at, rentang));
+  const filteredPengeluaran = (pengeluaranList || []).filter(p => p && dalamRentang(p.tanggal, rentang));
   const rincianTanggalDipilih = !!(rincianDari || rincianSampai);
   const pengeluaranRincian = rincianTanggalDipilih
     ? (pengeluaranList || []).filter(p => {
@@ -595,7 +555,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const rincianTotalMasuk = pengeluaranRincian
     .filter(p => p.tipe_arus_kas === 'masuk' || p.kategori === 'pengembalian_kasbon')
     .reduce((a, p) => a + (p.nominal || 0), 0);
-  const totalSetoranPeriode = getFilteredSetoran().reduce((acc, s) => acc + (s.nominal || 0), 0);
+  // Setoran kurir yang diterima kasir pada periode terpilih
+  const totalSetoranPeriode = (setoranList || []).filter(s => s && !s.dibatalkan && dalamRentang(s.tanggal, rentang)).reduce((acc, s) => acc + (s.nominal || 0), 0);
   const totalUangDiKurir = saldoKurirList.reduce((acc, k) => acc + Math.max(0, k.saldo), 0);
   const kurirMembawaUang = saldoKurirList.filter(k => k.saldo > 0);
 
@@ -616,27 +577,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const kasBersihSetoranOwner = Math.max(0, (totalTunaiMasuk + totalPengembalianKasbon) - totalPengeluaranKeluar);
 
   // Shift Kasir Aggregation & Audit Calculations per Periode
-  const getFilteredShiftList = () => {
-    const now = new Date();
-    return (shiftList || []).filter(s => {
-      if (!s || !s.waktu_buka) return false;
-      const sDate = new Date(s.waktu_buka);
-      if (periode === 'harian') {
-        return sDate.toDateString() === now.toDateString();
-      } else if (periode === 'mingguan') {
-        const diffTime = Math.abs(now.getTime() - sDate.getTime());
-        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-        return diffDays <= 7;
-      } else if (periode === 'bulanan') {
-        return sDate.getMonth() === now.getMonth() && sDate.getFullYear() === now.getFullYear();
-      } else if (periode === 'tahunan') {
-        return sDate.getFullYear() === now.getFullYear();
-      }
-      return true;
-    });
-  };
-
-  const filteredShiftList = getFilteredShiftList();
+  const filteredShiftList = (shiftList || []).filter(s => s && dalamRentang(s.waktu_buka, rentang));
   const closedShiftList = filteredShiftList.filter(s => s.status === 'tutup');
 
   const totalModalAwalShift = closedShiftList.reduce((acc, s) => acc + (s.saldo_awal || 0), 0);
@@ -645,7 +586,8 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const hasClosedShift = closedShiftList.length > 0;
 
   const totalPiutangPelanggan = (pesananList || []).length === 0 ? 0 : (kontakList || []).reduce((acc, k) => acc + (k?.hutang_saat_ini || 0), 0);
-  const pelangganBerhutang = (pesananList || []).length === 0 ? [] : (kontakList || []).filter(k => k && (k.hutang_saat_ini || 0) > 0);
+  const pelangganBerhutang = (pesananList || []).length === 0 ? [] : (kontakList || []).filter(k => k && (k.hutang_saat_ini || 0) > 0)
+    .sort((a, b) => (b.hutang_saat_ini || 0) - (a.hutang_saat_ini || 0));
   useEffect(() => { aturJumlahTab(delayedPending.length, pelangganBerhutang.length); }, [delayedPending.length, pelangganBerhutang.length]);
 
   // Total Galon & Volume Air Terjual
@@ -713,11 +655,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const selisihMeterAirDepo = hasMeterEntryKasir ? (meterDepoEntryKasir! - meterDepoHitungOtomatis) : 0;
 
 
-  // Target penjualan periode terpilih (periode "semua" tidak punya target)
-  const periodeTarget: PeriodeTarget | null = periode === 'semua' ? null : periode;
-  const targetOmzetCurrent = periodeTarget ? ambilTarget(pengaturan, 'omzet', periodeTarget) : 0;
-  const targetGalonCurrent = periodeTarget ? ambilTarget(pengaturan, 'galon', periodeTarget) : 0;
-  const targetLiterCurrent = periodeTarget ? ambilTarget(pengaturan, 'liter', periodeTarget) : 0;
+  // Target penjualan periode terpilih (semua waktu tidak punya target; tanggal pilihan = target harian x jumlah hari)
+  const acuanTarget = dasarTarget(periode, rentang);
+  const targetUntuk = (jenis: JenisTarget) => acuanTarget ? ambilTarget(pengaturan, jenis, acuanTarget.periode) * acuanTarget.kali : 0;
+  const targetOmzetCurrent = targetUntuk('omzet');
+  const targetGalonCurrent = targetUntuk('galon');
+  const targetLiterCurrent = targetUntuk('liter');
 
   const persenCapaianOmzet = persenCapaian(totalOmzet, targetOmzetCurrent);
   const persenCapaianGalon = persenCapaian(totalGalonTerjual, targetGalonCurrent);
@@ -755,6 +698,44 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const labaKotor = lr.labaKotor;
   const labaBersih = lr.labaBersih; // boleh minus (rugi)
   const profitMarginPercent = lr.marginPersen;
+
+  // Periode sebelumnya, dengan rumus yang sama, untuk keterangan naik/turun di kartu utama
+  const pesananLalu = pembanding ? (pesananList || []).filter(p => p && dalamRentang(p.created_at, pembanding)) : [];
+  const pengeluaranLalu = pembanding ? (pengeluaranList || []).filter(p => p && dalamRentang(p.tanggal, pembanding)) : [];
+  const airLalu = pengeluaranLalu.filter(p => p.kategori === 'pembelian_air_baku' && (p.volume_air_masuk_liter || 0) > 0);
+  const literAirLalu = airLalu.reduce((sum, p) => sum + (p.volume_air_masuk_liter || 0), 0);
+  const hppLalu = literAirLalu > 0 ? airLalu.reduce((sum, p) => sum + (p.nominal || 0), 0) / literAirLalu
+    : totalVolumeAirBakuAllTime > 0 ? totalBiayaAirBakuAllTime / totalVolumeAirBakuAllTime : 37.5;
+  const lrLalu = hitungLabaRugi(pesananLalu, pengeluaranLalu, produkList, hppLalu);
+
+  const renderPerbandingan = (kini: number, lalu: number) => {
+    if (!pembanding) return null;
+    let teks: string, warna = 'var(--text-muted)';
+    if (kini === lalu) teks = `Sama dengan ${pembanding.label}`;
+    else if (lalu > 0) {
+      const persen = Math.round(((kini - lalu) / lalu) * 100);
+      teks = `${persen >= 0 ? 'Naik' : 'Turun'} ${Math.abs(persen).toLocaleString('id-ID')}% dari ${pembanding.label}`;
+      warna = persen >= 0 ? 'var(--c-green)' : 'var(--c-red)';
+    } else teks = `${pembanding.label.charAt(0).toUpperCase()}${pembanding.label.slice(1)}: ${AppStore.formatRupiah(lalu)}`;
+    const Ikon = warna === 'var(--c-green)' ? ArrowUpRight : warna === 'var(--c-red)' ? ArrowDownRight : null;
+    return (
+      <span className="angka-ket" style={{ color: warna }}>
+        {Ikon && <Ikon size={15} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '2px' }} />}{teks}
+      </span>
+    );
+  };
+
+  // Ringkasan: grafik omzet, produk terlaris, dan urutan antaran (yang paling lama menunggu di atas)
+  const grafikOmzet = deretOmzet((pesananList || []).filter(adalahPenjualan), periode, rentang);
+  const produkTerlaris = (() => {
+    const peta = new Map<string, number>();
+    filteredPesanan.filter(adalahPenjualan).forEach(p => (p.items || []).forEach(i => {
+      if (i && i.nama_produk && !i.nama_produk.startsWith('Pelunasan')) peta.set(i.nama_produk, (peta.get(i.nama_produk) || 0) + (i.jumlah || 0));
+    }));
+    return Array.from(peta.entries()).sort((a, b) => b[1] - a[1]).slice(0, 5);
+  })();
+  const alarmAntaranBunyi = isAlarmEnabled && delayedPending.some(p => !isOrderMuted(p.id) && !isOrderSnoozed(p.id));
+  const antaranUrut = [...pendingDelivery].sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
   // Formatting Helpers
   const formatJamOrder = (dateStr: string) => {
@@ -915,7 +896,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
           <div>
             <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <TrendingDown size={22} color="#f87171" /> Setoran Kas dan Audit Shift ({periode.toUpperCase()})
+              <TrendingDown size={22} color="#f87171" /> Setoran Kas dan Audit Shift ({namaPeriode})
             </h3>
             <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
               Rangkuman modal kas awal kasir, hasil setoran tunai, pengeluaran kas, serta audit selisih kas fisik.
@@ -980,11 +961,11 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         {/* SUB-SECTION 1: Tabel Audit Shift Kasir */}
         <div style={{ marginBottom: '28px' }}>
           <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Receipt size={18} color="#38bdf8" /> Riwayat &amp; Audit Shift Kasir ({periode.toUpperCase()})
+            <Receipt size={18} color="#38bdf8" /> Riwayat &amp; Audit Shift Kasir ({namaPeriode})
           </h4>
           {filteredShiftList.length === 0 ? (
             <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', background: 'var(--inset-40)', borderRadius: '10px' }}>
-              Belum ada riwayat pembukaan/penutupan shift kasir pada periode {periode}.
+              Belum ada riwayat pembukaan/penutupan shift kasir untuk {namaPeriode}.
             </div>
           ) : (
             <>
@@ -1126,7 +1107,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         {/* SUB-SECTION 2: Tabel Pengeluaran Operasional */}
         <div>
           <h4 style={{ fontSize: '1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <TrendingDown size={18} color="#f87171" /> Rincian Pengeluaran Kasir ({rincianTanggalDipilih ? `${rincianDari || 'awal'} s/d ${rincianSampai || 'sekarang'}` : periode.toUpperCase()})
+            <TrendingDown size={18} color="#f87171" /> Rincian Pengeluaran Kasir ({rincianTanggalDipilih ? `${rincianDari || 'awal'} s/d ${rincianSampai || 'sekarang'}` : namaPeriode})
           </h4>
           <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '12px' }}>
             <label style={{ display: 'flex', flexDirection: 'column', gap: '4px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
@@ -1149,7 +1130,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           </div>
           {pengeluaranRincian.length === 0 ? (
             <div style={{ padding: '16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.85rem', fontStyle: 'italic', background: 'var(--inset-40)', borderRadius: '10px' }}>
-              Tidak ada catatan pengeluaran kasir pada {rincianTanggalDipilih ? 'tanggal yang dipilih' : `periode ${periode}`}.
+              Tidak ada catatan pengeluaran kasir untuk {rincianTanggalDipilih ? 'tanggal yang dipilih' : namaPeriode}.
             </div>
           ) : (
             <div style={{ overflowX: 'auto' }}>
@@ -1244,19 +1225,20 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       
       {/* Kepala halaman dan pilihan periode */}
       <div className="glass-card animate-fade-in" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
-        <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-          <LayoutDashboard size={26} color="#38bdf8" aria-hidden="true" /> {currentUser?.role === 'admin' ? 'Dashboard Admin' : 'Dashboard Owner'}
-        </h1>
-        <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.85rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-          <Calendar size={16} color="#38bdf8" aria-hidden="true" /> Periode
-          <select className="form-select" aria-label="Periode laporan" value={periode} onChange={(e) => setPeriode(e.target.value as PeriodeFilter)} style={{ width: 'auto', minHeight: '44px' }}>
-            <option value="harian">Harian</option>
-            <option value="mingguan">Mingguan (7 hari terakhir)</option>
-            <option value="bulanan">Bulanan (bulan ini)</option>
-            <option value="tahunan">Tahunan</option>
-            <option value="semua">Semua waktu</option>
-          </select>
-        </label>
+        <div>
+          <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
+            <LayoutDashboard size={26} color="#38bdf8" aria-hidden="true" /> {currentUser?.role === 'admin' ? 'Dashboard Admin' : 'Dashboard Owner'}
+          </h1>
+          <p role="status" style={{ margin: '2px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{teksTanggalPeriode(rentang)}</p>
+        </div>
+        <PilihPeriode
+          periode={periode}
+          dari={kustomDari}
+          sampai={kustomSampai}
+          hariIni={AppStore.tanggalHariIni()}
+          onPilih={pilihPeriode}
+          onTanggal={(dari, sampai) => { setKustomDari(dari); setKustomSampai(sampai); }}
+        />
       </div>
 
       {/* BANNER NOTIFIKASI ALARM CRITICAL STOK AIR BAKU */}
@@ -1337,385 +1319,233 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         })}
       </div>
 
-      {/* TAB CONTENT 1: RINGKASAN & METERAN (OVERVIEW) */}
+      {/* TAB CONTENT 1: RINGKASAN */}
       {activeTab === 'overview' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* ANGKA UTAMA: omzet dan sisa air baku */}
-          <section aria-label="Angka utama" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(240px, 100%), 1fr))', gap: '12px' }}>
-            <div className="glass-card" style={{ padding: '18px' }}>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Omzet {periode === 'semua' ? 'seluruh waktu' : periode}</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(totalOmzet)}</div>
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                {filteredPesanan.length} transaksi{targetOmzetCurrent > 0 ? ` - ${persenCapaianOmzet}% dari target ${AppStore.formatRupiah(targetOmzetCurrent)}` : ''}
-              </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {/* 1. PERLU TINDAKAN: hanya muncul bila ada. Stok air menipis sudah punya peringatan sendiri di atas. */}
+          {(() => {
+            const butir: { kunci: string; teks: string; aksi: React.ReactNode }[] = [];
+            const tombol = (teks: string, onClick: () => void) => <button type="button" className="btn btn-secondary btn-sm" onClick={onClick}>{teks}</button>;
+            const tautan = (teks: string, href: string, onClick?: () => void) => <a className="btn btn-secondary btn-sm" href={href} onClick={onClick}>{teks}</a>;
+            const bolehOnline = currentUser?.role === 'owner' || currentUser?.role === 'admin';
+            const setoranMenunggu = setoranOwnerList.filter(s => s.status === 'menunggu');
+            if (delayedPending.length > 0) butir.push({
+              kunci: 'antaran', teks: `${delayedPending.length} antaran terlambat (lebih dari ${formatThresholdText(thresholdMins)})`,
+              aksi: tombol('Lihat', () => document.getElementById('antaran-belum')?.scrollIntoView({ behavior: 'smooth', block: 'start' })),
+            });
+            if (currentUser?.role === 'owner' && setoranMenunggu.length > 0) butir.push({
+              kunci: 'setoran', teks: `${setoranMenunggu.length} setoran kasir menunggu diterima (${AppStore.formatRupiah(setoranMenunggu.reduce((acc, s) => acc + s.nominal, 0))})`,
+              aksi: tautan('Terima', '/owner/keuangan'),
+            });
+            if (bolehOnline) {
+              const baruOnline = AppStore.jumlahPesananMasukBaru();
+              const telatOnline = AppStore.pesananMasukTerlambat().length;
+              if (baruOnline > 0) butir.push({ kunci: 'online-baru', teks: `${baruOnline} pesanan online menunggu konfirmasi`, aksi: tautan('Buka', '/kasir/pesanan-masuk') });
+              if (telatOnline > 0) butir.push({ kunci: 'online-telat', teks: `${telatOnline} pesanan online melewati estimasi tiba`, aksi: tautan('Kabari', '/kasir/pesanan-masuk') });
+            }
+            if (hasClosedShift && totalSelisihKasShift !== 0) butir.push({
+              kunci: 'selisih', teks: `Selisih kas shift ${AppStore.formatRupiah(totalSelisihKasShift)} (${namaPeriode})`,
+              aksi: tombol('Periksa', () => bukaTabDashboard('keuangan')),
+            });
+            if (currentUser?.role === 'owner') {
+              const sekarang = new Date();
+              const pengingat: { jenis: 'mingguan' | 'bulanan'; teks: string }[] = [];
+              if (sekarang.getDay() === 1 || sekarang.getDay() === 2) pengingat.push({ jenis: 'mingguan', teks: 'Laporan mingguan' });
+              if (sekarang.getDate() <= 2) pengingat.push({ jenis: 'bulanan', teks: 'Laporan bulanan' });
+              pengingat.forEach(pg => {
+                const r = rentangTerakhirSelesai(pg.jenis, sekarang);
+                const kunci = pg.jenis + ':' + r.kunci;
+                if (laporanDitutup.includes(kunci)) return;
+                butir.push({
+                  kunci, teks: `${pg.teks} ${r.label} siap diunduh`,
+                  aksi: <>{tautan('Buka', '/owner/laporan', () => tutupPengingatLaporan(kunci))}{tombol('Tutup', () => tutupPengingatLaporan(kunci))}</>,
+                });
+              });
+            }
+            if (butir.length === 0) return null;
+            return (
+              <section aria-labelledby="judul-tindakan" className="perlu-tindakan">
+                <h2 id="judul-tindakan" className="judul-ringkasan" style={{ marginBottom: '4px' }}>
+                  <AlertCircle size={18} aria-hidden="true" color="var(--c-amber)" /> Perlu tindakan
+                </h2>
+                <ul>
+                  {butir.map(b => <li key={b.kunci}><span>{b.teks}</span><span className="aksi">{b.aksi}</span></li>)}
+                </ul>
+              </section>
+            );
+          })()}
+
+          {/* 2. ANGKA UTAMA */}
+          <section aria-label={`Angka utama ${namaPeriode}`} className="angka-utama">
+            <div className="glass-card kartu-angka">
+              <span className="angka-judul">Omzet</span>
+              <span className="angka-nilai">{AppStore.formatRupiah(totalOmzet)}</span>
+              {renderPerbandingan(totalOmzet, lrLalu.omzet)}
+              <span className="angka-ket">{lr.transaksi} transaksi</span>
             </div>
+
+            {currentUser?.role !== 'admin' && (
+              <button type="button" className="glass-card kartu-angka" onClick={() => bukaTabDashboard('keuangan')}>
+                <span className="angka-judul">{labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih'}</span>
+                <span className="angka-nilai" style={{ color: labaBersih < 0 ? 'var(--c-red)' : undefined }}>{AppStore.formatRupiah(labaBersih)}</span>
+                {renderPerbandingan(labaBersih, lrLalu.labaBersih)}
+                <span className="angka-ket">Margin {profitMarginPercent}%</span>
+              </button>
+            )}
+
+            <button type="button" className="glass-card kartu-angka" onClick={() => bukaTabDashboard('keuangan')}>
+              <span className="angka-judul">Uang tunai bersih</span>
+              <span className="angka-nilai">{AppStore.formatRupiah(kasBersihSetoranOwner)}</span>
+              <span className="angka-ket">Tunai masuk dikurangi pengeluaran</span>
+            </button>
 
             <button
               type="button"
-              className="glass-card"
+              className="glass-card kartu-angka"
               onClick={() => bukaTabDashboard('pemeliharaan')}
-              aria-label={`Sisa air baku ${currentStokAirBakuCalc.toLocaleString('id-ID')} liter, buka meteran dan servis`}
-              style={{ padding: '18px', textAlign: 'left', color: 'inherit', cursor: 'pointer', font: 'inherit', borderColor: isWaterStockCriticalCalc ? 'var(--c-red-strong)' : undefined }}
+              style={{ borderColor: isWaterStockCriticalCalc ? 'var(--c-red-strong)' : undefined }}
             >
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Sisa air baku</div>
-              <div style={{ fontSize: '1.8rem', fontWeight: 800, color: isWaterStockCriticalCalc ? 'var(--c-red)' : 'var(--c-sky)', marginTop: '4px' }}>
-                {currentStokAirBakuCalc.toLocaleString('id-ID')} Liter
-              </div>
-              <div style={{ fontSize: '0.85rem', color: isWaterStockCriticalCalc ? 'var(--c-red-soft)' : 'var(--text-muted)', marginTop: '2px' }}>
-                Batas minimum {minStokAirBakuCalc.toLocaleString('id-ID')} L{isWaterStockCriticalCalc ? ' - segera pesan air baku' : ' - lihat meteran dan servis'}
-              </div>
+              <span className="angka-judul">Sisa air baku sekarang</span>
+              <span className="angka-nilai" style={{ color: isWaterStockCriticalCalc ? 'var(--c-red)' : undefined }}>{currentStokAirBakuCalc.toLocaleString('id-ID')} L</span>
+              <span className="angka-ket" style={{ color: isWaterStockCriticalCalc ? 'var(--c-red)' : undefined }}>
+                {isWaterStockCriticalCalc ? 'Menipis' : 'Aman'}, minimum {minStokAirBakuCalc.toLocaleString('id-ID')}&nbsp;L
+              </span>
             </button>
           </section>
 
-          {/* PERLU TINDAKAN: semua hal yang menunggu keputusan atau penanganan */}
-          <section aria-labelledby="judul-tindakan">
-            <h2 id="judul-tindakan" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>Perlu tindakan</h2>
-            {(() => {
-              const setoranMenunggu = setoranOwnerList.filter(s => s.status === 'menunggu');
-              const totalMenunggu = setoranMenunggu.reduce((acc, s) => acc + s.nominal, 0);
-              const butir: React.ReactNode[] = [];
-              if (isWaterStockCriticalCalc) butir.push(<li key="air">Stok air baku menipis ({currentStokAirBakuCalc.toLocaleString('id-ID')} L, batas {minStokAirBakuCalc.toLocaleString('id-ID')} L)</li>);
-              if (currentUser?.role === 'owner' && setoranMenunggu.length > 0) {
-                butir.push(<li key="setoran">{setoranMenunggu.length} setoran kasir menunggu diterima ({AppStore.formatRupiah(totalMenunggu)}). <a href="/owner/keuangan" style={{ color: 'var(--c-sky)', fontWeight: 700 }}>Buka Keuangan Owner</a></li>);
-              }
-              if (delayedPending.length > 0) butir.push(<li key="antaran">{delayedPending.length} pesanan terlambat diantar (lebih dari {formatThresholdText(thresholdMins)})</li>);
-              if (currentUser?.role === 'owner' || currentUser?.role === 'admin') {
-                const baruOnline = AppStore.jumlahPesananMasukBaru();
-                const telatOnline = AppStore.pesananMasukTerlambat().length;
-                if (baruOnline > 0) butir.push(<li key="online-baru">{baruOnline} pesanan online menunggu konfirmasi. <a href="/kasir/pesanan-masuk" style={{ color: 'var(--c-sky)', fontWeight: 700 }}>Buka Pesanan Online</a></li>);
-                if (telatOnline > 0) butir.push(<li key="online-telat">{telatOnline} pesanan online melewati estimasi tiba. <a href="/kasir/pesanan-masuk" style={{ color: 'var(--c-sky)', fontWeight: 700 }}>Kabari pelanggan</a></li>);
-              }
-              if (hasClosedShift && totalSelisihKasShift !== 0) butir.push(<li key="selisih">Selisih kas shift {AppStore.formatRupiah(totalSelisihKasShift)} pada periode ini</li>);
-              if (currentUser?.role === 'owner') {
-                const sekarang = new Date();
-                const pengingat: { jenis: 'mingguan' | 'bulanan'; teks: string }[] = [];
-                if (sekarang.getDay() === 1 || sekarang.getDay() === 2) pengingat.push({ jenis: 'mingguan', teks: 'Laporan mingguan' });
-                if (sekarang.getDate() <= 2) pengingat.push({ jenis: 'bulanan', teks: 'Laporan bulanan' });
-                pengingat.forEach(pg => {
-                  const r = rentangTerakhirSelesai(pg.jenis, sekarang);
-                  const kunci = pg.jenis + ':' + r.kunci;
-                  if (laporanDitutup.includes(kunci)) return;
-                  butir.push(<li key={kunci}>{pg.teks} {r.label} siap diunduh. <a href="/owner/laporan" onClick={() => tutupPengingatLaporan(kunci)} style={{ color: 'var(--c-sky)', fontWeight: 700 }}>Buka Laporan</a> <button type="button" onClick={() => tutupPengingatLaporan(kunci)} style={{ marginLeft: '6px', background: 'none', border: 'none', color: 'var(--text-muted)', textDecoration: 'underline', cursor: 'pointer', font: 'inherit' }}>Tutup</button></li>);
-                });
-              }
-              const adaButir = butir.length > 0;
-              return (
-                <div
-                  role="status"
-                  style={{
-                    padding: '10px 14px', borderRadius: '12px', fontSize: '0.95rem',
-                    background: adaButir ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                    border: `1px solid ${adaButir ? 'rgba(251, 191, 36, 0.5)' : 'rgba(52, 211, 153, 0.4)'}`
-                  }}
-                >
-                  {adaButir ? (
-                    <ul style={{ margin: '0 0 0 18px', color: 'var(--text-3)', lineHeight: 1.7 }}>{butir}</ul>
-                  ) : (
-                    <span style={{ color: 'var(--c-green)', fontWeight: 600 }}>Semua aman. Tidak ada yang perlu ditindaklanjuti.</span>
-                  )}
-                </div>
-              );
-            })()}
-          </section>
-
-          {/* IKHTISAR: angka utama dan hal yang perlu perhatian */}
-          <section aria-labelledby="judul-ikhtisar">
-            <h2 id="judul-ikhtisar" style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', marginBottom: '10px' }}>
-              Uang dan antaran ({periode === 'semua' ? 'seluruh waktu' : periode})
-            </h2>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '12px' }}>
-              <div className="glass-card" style={{ padding: '14px' }}>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Kas bersih</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>{AppStore.formatRupiah(kasBersihSetoranOwner)}</div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>Uang tunai masuk dikurangi pengeluaran (belum tentu laba)</div>
-              </div>
-
-              {currentUser?.role !== 'admin' && (
-                <div className="glass-card" style={{ padding: '14px' }}>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>{labaBersih < 0 ? 'Rugi bersih' : 'Laba bersih'}</div>
-                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: labaBersih < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>{AppStore.formatRupiah(labaBersih)}</div>
-                  <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>Margin {profitMarginPercent}% (penjualan terkirim dikurangi HPP air dan biaya)</div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                className="glass-card"
-                onClick={() => bukaTabDashboard('karyawan_piutang')}
-                style={{ padding: '14px', textAlign: 'left', color: 'inherit', cursor: 'pointer', font: 'inherit' }}
-                aria-label={`Piutang pelanggan ${AppStore.formatRupiah(totalPiutangPelanggan)}, buka rincian`}
-              >
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Piutang pelanggan</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: totalPiutangPelanggan > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
-                  {AppStore.formatRupiah(totalPiutangPelanggan)}
-                </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>{pelangganBerhutang.length} pelanggan{pelangganBerhutang[0] ? `, tagih ${pelangganBerhutang[0].nama} dulu` : ''}</div>
-              </button>
-
-              <div className="glass-card" style={{ padding: '14px', borderColor: delayedPending.length > 0 ? 'var(--c-red-strong)' : undefined }}>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Antaran belum terkirim</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: delayedPending.length > 0 ? 'var(--c-red)' : 'var(--text-main)', marginTop: '4px' }}>
-                  {pendingDelivery.length} pesanan
-                </div>
-                <div style={{ fontSize: '0.85rem', color: delayedPending.length > 0 ? 'var(--c-red-soft)' : 'var(--text-muted)', marginTop: '2px' }}>
-                  {delayedPending.length > 0 ? `${delayedPending.length} terlambat` : 'Tidak ada yang terlambat'}
-                </div>
-              </div>
-
-              <div className="glass-card" style={{ padding: '14px', borderColor: totalUangDiKurir > 0 ? 'var(--c-amber)' : undefined }}>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', fontWeight: 600 }}>Uang di kurir</div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 800, color: totalUangDiKurir > 0 ? 'var(--c-amber)' : 'var(--c-green)', marginTop: '4px' }}>
-                  {AppStore.formatRupiah(totalUangDiKurir)}
-                </div>
-                <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                  {kurirMembawaUang.length > 0
-                    ? kurirMembawaUang.map(k => k.kurir_nama + ' ' + AppStore.formatRupiah(k.saldo)).join(' - ')
-                    : 'Belum disetor: tidak ada'}
-                </div>
-              </div>
+          {/* 3. TARGET PENJUALAN */}
+          <section className="glass-card" aria-labelledby="judul-target" style={{ padding: '18px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
+              <h2 id="judul-target" className="judul-ringkasan" style={{ margin: 0 }}><Target size={18} aria-hidden="true" color="var(--c-green)" /> Target penjualan {namaPeriode}</h2>
+              <button type="button" onClick={handleOpenEditTargetModal} className="btn btn-secondary btn-sm">Ubah target</button>
             </div>
-
-          </section>
-
-
-      {/* SECTION 2: Target Penjualan & Capaiannya */}
-      <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '10px' }}>
-          <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <Target size={22} color="#10b981" /> Target Penjualan & Capaian ({periode.toUpperCase()})
-          </h3>
-          <button
-            onClick={handleOpenEditTargetModal}
-            className="btn btn-secondary btn-sm"
-            style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.85rem', borderColor: 'rgba(16, 185, 129, 0.5)', color: 'var(--c-green)', background: 'rgba(16, 185, 129, 0.1)' }}
-          >
-            Ubah target penjualan
-          </button>
-        </div>
-
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))', gap: '16px' }}>
-          
-          {periode === 'semua' && (
-            <p style={{ gridColumn: '1 / -1', margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              Target berlaku untuk periode Harian sampai Tahunan. Pilih salah satunya di bagian atas untuk melihat capaian.
-            </p>
-          )}
-
-          <KartuTarget
-            judul="Target Pendapatan / Omzet"
-            capaianTeks={AppStore.formatRupiah(totalOmzet)}
-            targetTeks={AppStore.formatRupiah(targetOmzetCurrent)}
-            persen={persenCapaianOmzet}
-            adaTarget={targetOmzetCurrent > 0}
-            warna="linear-gradient(90deg, var(--c-green-strong) 0%, var(--c-green) 100%)"
-          />
-
-          <KartuTarget
-            judul="Target Volume Penjualan Galon"
-            capaianTeks={`${totalGalonTerjual.toLocaleString('id-ID')} Galon`}
-            targetTeks={`${targetGalonCurrent.toLocaleString('id-ID')} Galon`}
-            persen={persenCapaianGalon}
-            adaTarget={targetGalonCurrent > 0}
-            warna="linear-gradient(90deg, var(--c-primary) 0%, var(--c-sky) 100%)"
-          />
-
-          <KartuTarget
-            judul="Target Volume Penjualan Liter"
-            capaianTeks={`${totalLiterTerjual.toLocaleString('id-ID')} Liter`}
-            targetTeks={`${targetLiterCurrent.toLocaleString('id-ID')} Liter`}
-            persen={persenCapaianLiter}
-            adaTarget={targetLiterCurrent > 0}
-            warna="linear-gradient(90deg, var(--c-amber-strong) 0%, var(--c-amber) 100%)"
-            keterangan="semua produk, dihitung dari volume tiap wadah"
-          />
-
-        </div>
-      </div>
-
-      {/* SECTION PALING ATAS: Detail Pengiriman Pending (Belum Terkirim) */}
-      <div className="glass-card animate-fade-in" style={{ padding: '24px', borderTop: '4px solid var(--c-amber)' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '8px' }}>
-          <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px' }}>
-            <Truck size={24} color="#fbbf24" /> Antaran Belum Terkirim
-          </h3>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            {delayedPending.length > 0 && (
-              <span className="badge badge-danger animate-pulse">
-                {delayedPending.length} Terlambat (&gt; {formatThresholdText(thresholdMins)})
-              </span>
+            {!acuanTarget ? (
+              <p style={{ margin: 0, fontSize: '0.95rem', color: 'var(--text-muted)' }}>Target tidak berlaku untuk semua waktu. Pilih periode lain di bagian atas untuk melihat capaian.</p>
+            ) : (
+              <>
+                <div className="daftar-target">
+                  <KartuTarget judul="Omzet" capaianTeks={AppStore.formatRupiah(totalOmzet)} targetTeks={AppStore.formatRupiah(targetOmzetCurrent)} persen={persenCapaianOmzet} adaTarget={targetOmzetCurrent > 0} />
+                  <KartuTarget judul="Galon" capaianTeks={`${totalGalonTerjual.toLocaleString('id-ID')} galon`} targetTeks={`${targetGalonCurrent.toLocaleString('id-ID')} galon`} persen={persenCapaianGalon} adaTarget={targetGalonCurrent > 0} />
+                  <KartuTarget judul="Liter, semua produk" capaianTeks={`${totalLiterTerjual.toLocaleString('id-ID')} liter`} targetTeks={`${targetLiterCurrent.toLocaleString('id-ID')} liter`} persen={persenCapaianLiter} adaTarget={targetLiterCurrent > 0} />
+                </div>
+                {periode === 'kustom' && <p style={{ margin: '12px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Target untuk tanggal pilihan = target harian x {acuanTarget.kali} hari.</p>}
+              </>
             )}
-            <span className="badge badge-warning">{pendingDelivery.length} Antaran Menunggu</span>
+          </section>
+
+          {/* 4. GRAFIK OMZET */}
+          <GrafikOmzet
+            judul={grafikOmzet.judul}
+            batang={grafikOmzet.batang}
+            kunciSekarang={grafikOmzet.batang.some(b => b.kunci === AppStore.tanggalHariIni()) ? AppStore.tanggalHariIni() : AppStore.tanggalHariIni().slice(0, 7)}
+            formatRupiah={(n) => AppStore.formatRupiah(n)}
+          />
+
+          {/* 5. ANTARAN BELUM TERKIRIM (semua hari, tidak ikut periode) */}
+          <section id="antaran-belum" className="glass-card" aria-labelledby="judul-antaran" style={{ padding: '18px', scrollMarginTop: '80px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '8px' }}>
+              <h2 id="judul-antaran" className="judul-ringkasan" style={{ margin: 0 }}><Truck size={18} aria-hidden="true" color="var(--c-amber)" /> Antaran belum terkirim ({pendingDelivery.length})</h2>
+              {delayedPending.length > 0 && <span className="badge badge-danger">{delayedPending.length} terlambat</span>}
+            </div>
+
+            {delayedPending.length > 0 && (
+              <div className="alarm-antaran">
+                <span style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  {alarmAntaranBunyi ? <Volume2 size={18} aria-hidden="true" /> : <BellOff size={18} aria-hidden="true" />}
+                  {alarmAntaranBunyi
+                    ? 'Alarm antaran terlambat berbunyi'
+                    : !isAlarmEnabled ? 'Alarm dimatikan di Pengaturan Toko'
+                    : delayedPending.every(p => isOrderMuted(p.id)) ? 'Alarm sudah dimatikan' : `Alarm ditunda ${snoozeMins} menit`}
+                </span>
+                {isAlarmEnabled && (
+                  <span className="aksi">
+                    <button type="button" onClick={handleSnoozeAll} className="btn btn-secondary btn-sm">Tunda {snoozeMins} menit</button>
+                    <button type="button" onClick={handleMuteAll} className="btn btn-secondary btn-sm">Matikan semua</button>
+                  </span>
+                )}
+              </div>
+            )}
+
+            {antaranUrut.length === 0 ? (
+              <p style={{ margin: 0, color: 'var(--c-green)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                <CheckCircle size={18} aria-hidden="true" /> Semua pesanan antar sudah terkirim
+              </p>
+            ) : (
+              <>
+                <ul className="daftar-antaran">
+                  {(semuaAntaran ? antaranUrut : antaranUrut.slice(0, 5)).map(psn => {
+                    const durInfo = calculateOrderDuration(psn.created_at, psn.terkirim_at, psn.status_pesanan, thresholdMins);
+                    const isMuted = isOrderMuted(psn.id);
+                    const isSnoozed = isOrderSnoozed(psn.id);
+                    return (
+                      <li key={psn.id}>
+                        <div style={{ minWidth: 0 }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-main)' }}>{psn.nama_pelanggan} <span style={{ fontWeight: 500, fontSize: '0.85rem', color: 'var(--text-muted)' }}>{psn.no_nota}</span></div>
+                          <div style={{ fontSize: '0.95rem', color: 'var(--text-2)' }}>{formatProdukRingkas(psn.items)}, <strong>{AppStore.formatRupiah(psn.total_akhir)}</strong></div>
+                          <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
+                            {labelStatus(psn.status_pesanan)}, pengantar: <strong style={{ color: psn.pengantar_id ? 'var(--text-main)' : 'var(--c-amber)' }}>{AppStore.namaPengantar(psn.pengantar_id)}</strong>
+                          </div>
+                          <div style={{ fontSize: '0.85rem', fontWeight: 600, color: durInfo.isTerlambat ? 'var(--c-red)' : 'var(--text-muted)' }}>
+                            <Clock size={14} aria-hidden="true" style={{ verticalAlign: '-2px', marginRight: '4px' }} />
+                            Dipesan {durInfo.jamOrder}, menunggu {durInfo.formattedDurasi}{durInfo.isTerlambat ? ' (terlambat)' : ''}
+                          </div>
+                        </div>
+                        <div className="aksi">
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setGantiPsn(psn)}>Ganti pengantar</button>
+                          {durInfo.isTerlambat && isAlarmEnabled && (isMuted
+                            ? <span className="ket-alarm"><BellOff size={14} aria-hidden="true" /> Alarm mati</span>
+                            : <>
+                                {isSnoozed
+                                  ? <span className="ket-alarm"><Clock size={14} aria-hidden="true" /> Ditunda {getSnoozeRemainingMinutes(psn.id)} menit</span>
+                                  : <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleSnoozeJob(psn.id)}>Tunda alarm</button>}
+                                <button type="button" className="btn btn-secondary btn-sm" onClick={() => handleMuteJob(psn.id)}>Matikan alarm</button>
+                              </>)}
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+                {antaranUrut.length > 5 && (
+                  <button type="button" className="btn btn-secondary" style={{ width: '100%', marginTop: '8px' }} aria-expanded={semuaAntaran} onClick={() => setSemuaAntaran(!semuaAntaran)}>
+                    {semuaAntaran ? 'Tampilkan 5 teratas saja' : `Tampilkan ${antaranUrut.length - 5} lainnya`}
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* 6. RINCIAN PENDEK */}
+          <div className="rincian-ringkasan">
+            <section className="glass-card" aria-labelledby="judul-terlaris">
+              <h2 id="judul-terlaris" className="judul-ringkasan">Produk terlaris {namaPeriode}</h2>
+              {produkTerlaris.length === 0 ? <p>Belum ada penjualan.</p> : (
+                <ul>{produkTerlaris.map(([nama, jumlah]) => <li key={nama}><span>{nama}</span><strong>{jumlah.toLocaleString('id-ID')}</strong></li>)}</ul>
+              )}
+            </section>
+            <section className="glass-card" aria-labelledby="judul-piutang">
+              <h2 id="judul-piutang" className="judul-ringkasan">Piutang pelanggan</h2>
+              {pelangganBerhutang.length === 0 ? <p>Tidak ada pelanggan yang berhutang.</p> : (
+                <>
+                  <ul>
+                    {pelangganBerhutang.slice(0, 3).map(k => <li key={k.id}><span>{k.nama}</span><strong>{AppStore.formatRupiah(k.hutang_saat_ini || 0)}</strong></li>)}
+                    <li><span>Total {pelangganBerhutang.length} pelanggan</span><strong>{AppStore.formatRupiah(totalPiutangPelanggan)}</strong></li>
+                  </ul>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => bukaTabDashboard('karyawan_piutang')}>Lihat semua</button>
+                </>
+              )}
+            </section>
+            <section className="glass-card" aria-labelledby="judul-uang-kurir">
+              <h2 id="judul-uang-kurir" className="judul-ringkasan">Uang di kurir, belum disetor</h2>
+              {kurirMembawaUang.length === 0 ? <p>Tidak ada uang yang belum disetor.</p> : (
+                <ul>
+                  {kurirMembawaUang.map(k => <li key={k.kurir_id}><span>{k.kurir_nama}</span><strong>{AppStore.formatRupiah(k.saldo)}</strong></li>)}
+                  {kurirMembawaUang.length > 1 && <li><span>Total</span><strong>{AppStore.formatRupiah(totalUangDiKurir)}</strong></li>}
+                </ul>
+              )}
+            </section>
           </div>
         </div>
-
-        {/* Alarm Warning Banner for Delayed Orders */}
-        {delayedPending.length > 0 && (
-          <div className="glass-card animate-fade-in" style={{
-            padding: '14px 18px',
-            marginBottom: '16px',
-            background: hasActiveAlarm 
-              ? 'linear-gradient(135deg, rgba(239, 68, 68, 0.3) 0%, rgba(185, 28, 28, 0.35) 100%)' 
-              : 'rgba(239, 68, 68, 0.12)',
-            border: '2px solid var(--c-red-strong)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                {hasActiveAlarm ? (
-                  <Volume2 size={24} color="#ef4444" className="animate-pulse" />
-                ) : (
-                  <BellOff size={22} color="#94a3b8" />
-                )}
-                <div>
-                  <h4 style={{ fontSize: '0.95rem', fontWeight: 800, color: 'var(--text-main)' }}>
-                    Notifikasi Pesanan Belum Terkirim (&gt; {formatThresholdText(thresholdMins)})
-                  </h4>
-                  <p style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', marginTop: '2px' }}>
-                    {hasActiveAlarm 
-                      ? 'Alarm pengingat berbunyi! Pilih aksi di bawah:' 
-                      : delayedPending.every(p => isOrderMuted(p.id))
-                        ? 'Alarm telah dimatikan (tidak akan bunyi lagi).'
-                        : `Suara alarm ditunda ${snoozeMins} menit.`}
-                  </p>
-                </div>
-              </div>
-
-              <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                <button 
-                  onClick={handleMuteAll}
-                  className="btn btn-secondary btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, background: 'rgba(239, 68, 68, 0.25)', border: '1px solid var(--c-red-strong)', color: 'var(--c-red-soft)', padding: '6px 12px' }}
-                >
-                  <BellOff size={14} aria-hidden="true" /> Matikan semua alarm
-                </button>
-                <button 
-                  onClick={handleSnoozeAll}
-                  className="btn btn-warning btn-sm"
-                  style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, background: 'var(--c-amber-strong)', color: 'var(--on-accent)', border: 'none', padding: '6px 12px' }}
-                >
-                  <Clock size={14} aria-hidden="true" /> Tunda {snoozeMins} menit
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {pendingDelivery.length === 0 ? (
-          <div style={{ padding: '24px', textAlign: 'center', background: 'var(--inset-50)', borderRadius: '12px', color: 'var(--c-green)', fontWeight: 600, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
-            <CheckCircle size={20} aria-hidden="true" /> Semua pesanan antar sudah terkirim
-          </div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.95rem', textAlign: 'left' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid var(--glass-border)', color: 'var(--text-muted)', background: 'var(--inset-60)' }}>
-                  <th style={{ padding: '12px' }}>Jam pesan</th>
-                  <th style={{ padding: '12px' }}>Jam Terkirim</th>
-                  <th style={{ padding: '12px' }}>Durasi Menunggu</th>
-                  <th style={{ padding: '12px' }}>No Nota &amp; Pelanggan</th>
-                  <th style={{ padding: '12px' }}>Produk &amp; Tagihan</th>
-                  <th style={{ padding: '12px' }}>Status Kirim</th>
-                  <th style={{ padding: '12px' }}>Aksi / Alarm</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pendingDelivery.map(psn => {
-                  const durInfo = calculateOrderDuration(psn.created_at, psn.terkirim_at, psn.status_pesanan, thresholdMins);
-                  const isMuted = isOrderMuted(psn.id);
-                  const isSnoozed = isOrderSnoozed(psn.id);
-                  const remainingSnooze = getSnoozeRemainingMinutes(psn.id);
-
-                  return (
-                    <tr 
-                      key={psn.id} 
-                      style={{ 
-                        borderBottom: '1px solid var(--w-6)',
-                        background: durInfo.isTerlambat ? 'rgba(239, 68, 68, 0.08)' : undefined
-                      }}
-                    >
-                      <td style={{ padding: '12px', fontWeight: 600, color: 'var(--c-amber)', whiteSpace: 'nowrap' }}>
-                        <Clock size={14} style={{ display: 'inline', marginRight: '4px' }} />
-                        {durInfo.jamOrder}
-                      </td>
-                      <td style={{ padding: '12px', color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>
-                        {durInfo.jamTerkirim}
-                      </td>
-                      <td style={{ padding: '12px', fontWeight: 800, whiteSpace: 'nowrap' }}>
-                        <span style={{ color: durInfo.isTerlambat ? 'var(--c-red)' : 'var(--c-sky)' }}>
-                          {durInfo.formattedDurasi}
-                        </span>
-                        {durInfo.isTerlambat && (
-                          <span className="badge badge-danger" style={{ display: 'block', fontSize: '0.75rem', marginTop: '3px' }}>
-                            &gt; {formatThresholdText(thresholdMins)}
-                          </span>
-                        )}
-                      </td>
-                      <td style={{ padding: '12px' }}>
-                        <div style={{ fontWeight: 700, color: 'var(--c-sky)' }}>{psn.no_nota}</div>
-                        <div style={{ fontWeight: 600, color: 'var(--text-main)', marginTop: '2px' }}>{psn.nama_pelanggan}</div>
-                      </td>
-                      <td style={{ padding: '12px', color: 'var(--text-2)' }}>
-                        <div style={{ fontWeight: 600 }}>{formatProdukRingkas(psn.items)}</div>
-                        <div style={{ fontSize: '0.85rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '2px' }}>
-                          {AppStore.formatRupiah(psn.total_akhir)}
-                        </div>
-                      </td>
-                      <td style={{ padding: '12px' }}>
-                        <span className="badge badge-warning">
-                          {labelStatus(psn.status_pesanan)}
-                        </span>
-                      </td>
-                      <td style={{ padding: '12px' }}>
-                        {durInfo.isTerlambat ? (
-                          <div style={{ display: 'flex', gap: '6px', alignItems: 'center', flexWrap: 'wrap' }}>
-                            {isMuted ? (
-                              <span className="badge badge-secondary" style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <BellOff size={12} /> Dimatikan
-                              </span>
-                            ) : (
-                              <button 
-                                onClick={() => handleMuteJob(psn.id)}
-                                className="btn btn-secondary btn-sm"
-                                style={{ background: 'rgba(239, 68, 68, 0.2)', border: '1px solid var(--c-red-strong)', color: 'var(--c-red-soft)', fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                                title="Mematikan alarm agar tidak bunyi lagi"
-                              >
-                                <BellOff size={13} /> Matikan
-                              </button>
-                            )}
-
-                            {isSnoozed ? (
-                              <span className="badge badge-warning" style={{ fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}>
-                                <Clock size={12} /> Ditunda {remainingSnooze} menit
-                              </span>
-                            ) : (
-                              <button 
-                                onClick={() => handleSnoozeJob(psn.id)}
-                                className="btn btn-warning btn-sm"
-                                style={{ background: 'var(--c-amber-strong)', color: 'var(--on-accent)', border: 'none', fontWeight: 700, fontSize: '0.75rem', padding: '4px 8px', display: 'flex', alignItems: 'center', gap: '4px' }}
-                                title="Menunda alarm sementara"
-                              >
-                                <Clock size={13} /> Tunda {snoozeMins} menit
-                              </button>
-                            )}
-                          </div>
-                        ) : (
-                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Normal</span>
-                        )}
-                        <div style={{ marginTop: '6px', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
-                          Pengantar: <strong style={{ color: psn.pengantar_id ? 'var(--text-main)' : 'var(--c-amber)' }}>{AppStore.namaPengantar(psn.pengantar_id)}</strong>
-                          <button type="button" className="btn btn-secondary btn-sm" style={{ marginLeft: '6px', padding: '2px 8px', fontSize: '0.75rem' }} onClick={() => setGantiPsn(psn)}>Ganti pengantar</button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-    </div>
-  )}
+      )}
 
   {/* TAB CONTENT 2: KEUANGAN & LABA RUGI */}
       {activeTab === 'keuangan' && (
@@ -1724,7 +1554,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           {currentUser?.role !== 'admin' && (
             <div className="glass-card animate-fade-in" style={{ padding: '24px' }}>
               <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <PieChart size={22} color="#38bdf8" /> Laporan Keuangan &amp; Laba Rugi ({periode.toUpperCase()})
+                <PieChart size={22} color="#38bdf8" /> Laporan Keuangan &amp; Laba Rugi ({namaPeriode})
               </h3>
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '14px' }}>
@@ -2287,7 +2117,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
             {/* Card 5: Air Terkuras */}
             <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>AIR TERKURAS ({periode.toUpperCase()})</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>AIR TERKURAS ({namaPeriode})</span>
               <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
                 {totalLiterTerjual.toLocaleString('id-ID')} Liter
               </h4>
@@ -2399,7 +2229,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '16px', flexWrap: 'wrap', gap: '12px' }}>
               <div>
                 <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                  <HistoryIcon size={22} color="#38bdf8" /> Riwayat Transaksi POS Terakhir ({periode.toUpperCase()})
+                  <HistoryIcon size={22} color="#38bdf8" /> Riwayat Transaksi POS Terakhir ({namaPeriode})
                 </h3>
                 <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
                   Semua transaksi pada periode ini, termasuk yang sudah terkirim, selesai di tempat, dan dibatalkan. Antaran yang belum terkirim ada di kotak "Antaran belum terkirim" (semua hari).

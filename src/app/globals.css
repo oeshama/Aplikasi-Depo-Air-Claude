@@ -703,6 +703,71 @@ html body .leaflet-container.leaflet-touch .leaflet-bar a {
 .kartu-tugas { display: grid; gap: 12px; }
 @media (min-width: 900px) { .kartu-tugas { grid-template-columns: 1fr 1fr; align-items: start; } }
 
+/* Dashboard: pilihan periode */
+.pilih-periode { display: flex; flex-direction: column; gap: 10px; align-items: flex-end; }
+.periode-tombol { display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--inset-50); border: 1px solid var(--glass-border); }
+.periode-tombol button {
+  min-height: 40px; padding: 6px 14px; border: 0; border-radius: 9px; background: transparent; color: var(--text-2);
+  font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.periode-tombol button:hover { background: var(--w-6); }
+.periode-tombol button[aria-pressed="true"] { background: var(--primary); color: #ffffff; font-weight: 700; }
+.periode-tanggal { display: flex; gap: 10px; }
+.periode-tanggal label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; font-weight: 600; color: var(--text-muted); min-width: 0; }
+.periode-tanggal input { min-height: 44px; min-width: 0; width: 100%; }
+@media (max-width: 768px) {
+  .pilih-periode { width: 100%; align-items: stretch; }
+  .periode-tombol { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .periode-tombol button { min-height: 44px; padding: 6px 4px; }
+  .periode-tanggal label { flex: 1; }
+  .periode-tanggal input { padding-left: 10px; padding-right: 8px; }
+}
+
+/* Dashboard: Ringkasan */
+.judul-ringkasan { font-size: 1.1rem; font-weight: 700; color: var(--text-main); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; }
+.perlu-tindakan { padding: 14px 18px; border-radius: 14px; background: linear-gradient(rgba(245, 158, 11, 0.12), rgba(245, 158, 11, 0.12)), var(--bg-card); border: 1px solid rgba(245, 158, 11, 0.45); }
+.perlu-tindakan ul, .daftar-antaran, .rincian-ringkasan ul { list-style: none; margin: 0; padding: 0; }
+.perlu-tindakan li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; font-size: 0.95rem; color: var(--text-3); }
+.perlu-tindakan .aksi, .daftar-antaran .aksi, .alarm-antaran .aksi { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.perlu-tindakan .aksi { flex-shrink: 0; flex-wrap: nowrap; }
+.perlu-tindakan a { text-decoration: none; }
+.angka-utama { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+.kartu-angka { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 16px; text-align: left; color: inherit; font: inherit; min-width: 0; }
+button.kartu-angka { cursor: pointer; }
+.angka-judul { font-size: 0.85rem; font-weight: 600; color: var(--text-muted); }
+.angka-nilai { font-size: 1.5rem; font-weight: 800; color: var(--text-main); line-height: 1.25; overflow-wrap: anywhere; }
+.angka-ket { font-size: 0.85rem; color: var(--text-muted); line-height: 1.4; }
+.daftar-target { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 20px 28px; }
+.grafik-omzet { display: flex; height: 190px; }
+.grafik-omzet button { flex: 1; min-width: 0; display: flex; flex-direction: column; padding: 0; border: 0; background: transparent; color: var(--text-muted); font: inherit; cursor: pointer; }
+.grafik-ruang { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 0 var(--sela, 3px); border-bottom: 1px solid var(--w-20); }
+.grafik-angka { font-size: 0.75rem; color: var(--text-2); margin-bottom: 4px; white-space: nowrap; }
+.grafik-batang { width: 100%; max-width: 36px; border-radius: 4px 4px 0 0; background: var(--c-sky); opacity: 0.45; }
+.grafik-omzet button[aria-pressed="true"] .grafik-batang { opacity: 1; }
+.grafik-omzet button[aria-pressed="true"] .grafik-label, .grafik-omzet button[aria-pressed="true"] .grafik-angka { color: var(--text-main); font-weight: 700; }
+.grafik-label { height: 22px; width: 100%; display: flex; justify-content: center; align-items: flex-end; font-size: 0.75rem; white-space: nowrap; }
+.alarm-antaran { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 10px 12px; margin-bottom: 6px; border-radius: 10px; background: rgba(239, 68, 68, 0.1); border: 1px solid rgba(239, 68, 68, 0.4); font-size: 0.95rem; font-weight: 600; color: var(--text-main); }
+.daftar-antaran li { display: flex; align-items: center; justify-content: space-between; gap: 10px 16px; padding: 12px 0; border-top: 1px solid var(--glass-border); }
+.daftar-antaran li:first-child { border-top: 0; }
+.daftar-antaran .aksi { flex-shrink: 0; justify-content: flex-end; }
+.ket-alarm { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
+.rincian-ringkasan { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); gap: 12px; align-items: start; }
+.rincian-ringkasan section { padding: 18px; }
+.rincian-ringkasan p { margin: 0; font-size: 0.95rem; color: var(--text-muted); }
+.rincian-ringkasan li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--glass-border); font-size: 0.95rem; color: var(--text-2); }
+.rincian-ringkasan li span { min-width: 0; overflow-wrap: anywhere; }
+.rincian-ringkasan li strong { white-space: nowrap; color: var(--text-main); }
+.rincian-ringkasan .btn { margin-top: 8px; }
+@media (max-width: 768px) {
+  .angka-utama { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kartu-angka { padding: 14px 12px; }
+  .kartu-angka:first-child:nth-last-child(3) { grid-column: 1 / -1; } /* admin: tiga kartu, omzet selebar layar */
+  .angka-nilai { font-size: 1.25rem; }
+  .daftar-antaran li { flex-direction: column; align-items: stretch; }
+  .daftar-antaran .aksi { justify-content: flex-start; flex-wrap: nowrap; gap: 6px; }
+  .daftar-antaran .aksi .btn { padding: 8px 6px; flex: 0 1 auto; min-width: 88px; line-height: 1.2; white-space: normal; }
+}
+
 /* Tab dashboard: rata, muat di HP tanpa digeser */
 .tab-bar { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px; padding: 6px; }
 .tab-tombol {

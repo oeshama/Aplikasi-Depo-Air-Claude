@@ -6,7 +6,7 @@ export type PeriodeTarget = 'harian' | 'mingguan' | 'bulanan' | 'tahunan';
 
 export const PERIODE_TARGET: { id: PeriodeTarget; label: string }[] = [
   { id: 'harian', label: 'Harian' },
-  { id: 'mingguan', label: 'Mingguan (7 hari terakhir)' },
+  { id: 'mingguan', label: 'Mingguan (Senin sampai Minggu)' },
   { id: 'bulanan', label: 'Bulanan' },
   { id: 'tahunan', label: 'Tahunan' },
 ];
