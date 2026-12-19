@@ -101,7 +101,8 @@ export default function ShiftKasirPage() {
 
   // Saldo laci = modal awal + tunai masuk + pelunasan kasbon - pengeluaran laci - uang yang sudah diserahkan ke owner
   const saldoEkspektasiKas = kasLaci.ekspektasi;
-  const saldoKasirDisetorOwner = Math.max(0, saldoEkspektasiKas);
+  // Selama shift berjalan, minus ikut ditampilkan karena tandanya ada catatan yang salah
+  const saldoKasirDisetorOwner = shiftAktif ? saldoEkspektasiKas : Math.max(0, saldoEkspektasiKas);
   const selisih = saldoAktual ? saldoAktual - saldoEkspektasiKas : 0;
 
   const handleDeletePengeluaran = async (id: string, peruntukan: string) => {
@@ -273,7 +274,7 @@ export default function ShiftKasirPage() {
             <span style={{ fontSize: '0.85rem', color: 'var(--c-blue-soft)', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' }}>
               <Banknote size={18} color="#34d399" /> ESTIMASI KAS FISIK KASIR DISETOR KE OWNER
             </span>
-            <h2 style={{ fontSize: '1.8rem', fontWeight: 900, color: 'var(--c-green)', marginTop: '4px' }}>
+            <h2 style={{ fontSize: '1.8rem', fontWeight: 900, color: saldoKasirDisetorOwner < 0 ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
               {AppStore.formatRupiah(saldoKasirDisetorOwner)}
             </h2>
             <p style={{ fontSize: '0.85rem', color: 'var(--text-2)', marginTop: '2px' }}>

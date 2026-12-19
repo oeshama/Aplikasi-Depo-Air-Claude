@@ -387,13 +387,30 @@ option { background: var(--surface-solid); color: var(--text-main); }
 }
 .page-stack.has-sticky { padding-bottom: 110px; }
 
-/* Baris ringkas kasir: kas penuh satu baris di HP, tombol Antaran dan Lainnya berdampingan */
-.strip-main { flex: 1 1 220px; min-width: 0; }
-.strip-btn { flex: 0 0 auto; }
-@media (max-width: 768px) {
-  .strip-main { flex: 1 1 100%; }
-  .strip-btn { flex: 1 1 0; justify-content: center; }
-}
+/* Kasir: garis peringatan, hanya tampil kalau ada yang mendesak */
+.garis-peringatan { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--c-red); border-radius: 12px; background: rgba(239, 68, 68, 0.12); color: var(--c-red); font: inherit; font-size: 0.95rem; font-weight: 600; text-align: left; cursor: pointer; }
+@media (min-width: 1024px) { .halaman-kasir { padding-top: 16px; } }
+.garis-peringatan svg { flex-shrink: 0; }
+.garis-peringatan span { flex: 1; min-width: 0; }
+
+/* Lembar pembayaran: isinya bergulir, total dan tombol proses selalu terlihat di bawah */
+.lembar-bayar { display: flex; flex-direction: column; overflow: hidden; }
+.lembar-bayar .isi-bayar { min-height: 0; overflow-y: auto; margin-right: -12px; padding-right: 12px; }
+.kaki-bayar { flex-shrink: 0; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--glass-border); }
+.kaki-bayar .total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 10px; color: var(--c-green); font-weight: 800; }
+.kaki-bayar .kembalian { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.stepper .qty::placeholder { color: var(--text-muted); opacity: 0.6; }
+.kaki-bayar .total strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+
+.rincian-kas { margin: 0; }
+.rincian-kas > div { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--glass-border); }
+.rincian-kas dt { color: var(--text-muted); }
+.rincian-kas dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rincian-kas .jumlah { border-bottom: 0; font-size: 1.1rem; }
+.rincian-kas .jumlah dt { color: var(--text-main); font-weight: 700; }
+.rincian-kas .jumlah dd { font-weight: 800; }
+.peringatan-kas { display: flex; gap: 10px; margin-top: 10px; padding: 12px 14px; border: 1px solid var(--c-red); border-radius: 12px; background: rgba(239, 68, 68, 0.12); font-size: 0.95rem; line-height: 1.5; }
+.peringatan-kas svg { flex-shrink: 0; color: var(--c-red); margin-top: 2px; }
 
 .page-title {
   font-size: 1.25rem;
@@ -517,7 +534,8 @@ option { background: var(--surface-solid); color: var(--text-main); }
   cursor: pointer;
 }
 .stepper button.plus { background: #0369a1; border-color: #0369a1; color: #fff; }
-.stepper .qty { min-width: 26px; text-align: center; font-weight: 800; font-size: 1.1rem; }
+.stepper .qty { width: 48px; height: 48px; flex-shrink: 1; min-width: 34px; padding: 0; border: 1px solid transparent; border-bottom: 2px dotted var(--input-border); border-radius: 8px; background: transparent; color: var(--text-main); text-align: center; font: inherit; font-weight: 800; font-size: 1.1rem; }
+.stepper .qty:focus { border: 2px solid var(--c-sky); background: var(--w-5); outline: none; }
 
 .toast-stack {
   position: fixed;
@@ -566,6 +584,8 @@ option { background: var(--surface-solid); color: var(--text-main); }
   order: 2; flex-shrink: 0; padding: 5px 10px; border-radius: 10px; text-align: right; line-height: 1.25;
   background: rgba(16, 185, 129, 0.14); color: var(--c-green); font-size: 0.85rem; white-space: nowrap;
 }
+button.nav-kas { border: 1px solid transparent; font-family: inherit; cursor: pointer; }
+button.nav-kas.minus { background: rgba(239, 68, 68, 0.12); border-color: var(--c-red); color: var(--c-red); }
 .nav-kas-label { display: block; font-size: 0.75rem; color: var(--text-muted); }
 .nav-kas strong { font-weight: 800; font-variant-numeric: tabular-nums; }
 

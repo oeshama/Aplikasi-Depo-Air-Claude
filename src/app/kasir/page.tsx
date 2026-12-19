@@ -10,6 +10,8 @@ import {
 import { AppStore } from '@/lib/store';
 import { pemakaiNomor, sebutNama } from '@/lib/pelanggan';
 import PilihPelangganSheet from '@/components/PilihPelangganSheet';
+import AngkaJumlah from '@/components/AngkaJumlah';
+import { ambilTugasKasir, antaranBelumTerkirim, hitungTerjual, stokAirMenipis, urutTerlaris, useTugasKasir } from '@/lib/kasir';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import ReceiptModal from '@/components/ReceiptModal';
 import { cetakStrukPenjualan } from '@/lib/cetak';
@@ -24,11 +26,7 @@ import PesananOnlinePanel from '@/components/PesananOnlinePanel';
 import GantiPengantarSheet from '@/components/GantiPengantarSheet';
 import { picuPushTugas } from '@/lib/push';
 import {
-  ShoppingCart, Plus, Minus, User, Truck, Receipt,
-  CreditCard, DollarSign, QrCode, Building, Clock, AlertTriangle, Check,
-  BellOff, Volume2, Package, UserPlus, X, TrendingDown, FileText, Banknote, UserCheck, BookOpen,
-  Bell, MoreHorizontal, ChevronDown, ChevronUp, HandCoins, XCircle, type LucideIcon,
-  Search
+  ShoppingCart, Plus, Minus, Truck, Receipt, CreditCard, QrCode, Building, Clock, AlertTriangle, Check, BellOff, Volume2, UserPlus, X, TrendingDown, Banknote, BookOpen, ChevronDown, ChevronUp, XCircle, type LucideIcon, Search
 } from 'lucide-react';
 
 const TIPE_LABEL: Record<TipeTransaksi, string> = {
@@ -59,8 +57,6 @@ export default function KasirPage() {
   const [showCheckout, setShowCheckout] = useState<boolean>(false);
   const [showOpsi, setShowOpsi] = useState<boolean>(false);
   const [showAlertPanel, setShowAlertPanel] = useState<boolean>(false);
-  const [showMenuLainnya, setShowMenuLainnya] = useState<boolean>(false);
-  const [showKasDetail, setShowKasDetail] = useState<boolean>(false);
   const [konfirmasiPesanan, setKonfirmasiPesanan] = useState<Pesanan | null>(null);
   const [showSetoranKurir, setShowSetoranKurir] = useState<boolean>(false);
   const [showSerahOwner, setShowSerahOwner] = useState<boolean>(false);
@@ -520,8 +516,20 @@ export default function KasirPage() {
   const shiftDismissedRef = useRef<boolean>(false);   // popup sudah ditutup kasir pada kunjungan ini
   const holdShiftModalRef = useRef<boolean>(false);   // jangan tutup popup selagi struk buka shift tampil
 
+  const terlarisRef = useRef<{ hari: string; terjual: Map<string, number> }>({ hari: '', terjual: new Map() });
+  const keranjangTerisiRef = useRef<boolean>(false);
+  keranjangTerisiRef.current = Object.keys(cart).length > 0;
+  const [sudahDimuat, setSudahDimuat] = useState<boolean>(false);
+
   const loadData = () => {
-    setProdukList(AppStore.getProduk().filter(p => p.aktif));
+    // Terlaris 30 hari terakhir tampil di atas. Urutannya dihitung sekali sehari dan tidak berubah selagi keranjang terisi,
+    // supaya tombol tidak berpindah saat kasir sedang melayani.
+    const hariIni = new Date().toDateString();
+    if ((terlarisRef.current.hari !== hariIni || terlarisRef.current.terjual.size === 0) && !keranjangTerisiRef.current) {
+      terlarisRef.current = { hari: hariIni, terjual: hitungTerjual(AppStore.getPesanan()) };
+    }
+    setProdukList(urutTerlaris(AppStore.getProduk().filter(p => p.aktif), terlarisRef.current.terjual));
+    setSudahDimuat(true);
     setKontakList(AppStore.urutkanKontak(AppStore.getKontak().filter(k => k.aktif)));
     setZonaList(AppStore.getZona().filter(z => z.aktif));
     setPesananList(AppStore.getPesanan());
@@ -595,11 +603,7 @@ export default function KasirPage() {
   };
 
   // Pending delivery (seluruh transaksi yang belum terkirim)
-  const pendingDelivery = pesananList.filter(p => 
-    p.status_pesanan === 'pending' || 
-    p.status_pesanan === 'dijadwalkan' || 
-    p.status_pesanan === 'dalam_perjalanan'
-  );
+  const pendingDelivery = antaranBelumTerkirim(pesananList);
 
   // Dynamic Settings Notifikasi Alarm
   const thresholdMins = pengaturan.batas_keterlambatan_menit || 90;
@@ -609,7 +613,7 @@ export default function KasirPage() {
   // Critical Low Water Stock Alarm
   const minStokAirBakuCalc = pengaturan.min_stok_air_baku_liter ?? 2000;
   const currentStokAirBakuCalc = pengaturan.stok_air_baku_saat_ini ?? 5000;
-  const isWaterStockCriticalCalc = currentStokAirBakuCalc <= minStokAirBakuCalc;
+  const isWaterStockCriticalCalc = stokAirMenipis(pengaturan);
   const isWaterAlarmSnoozed = waterAlarmSnoozedUntil ? nowTick < waterAlarmSnoozedUntil : false;
   const hasWaterStockAlarmAudio = isAlarmEnabled && isWaterStockCriticalCalc && !isWaterAlarmMuted && !isWaterAlarmSnoozed;
 
@@ -812,6 +816,14 @@ export default function KasirPage() {
     });
   };
 
+  const setQuantity = (produkId: string, jumlah: number) => {
+    setCart(prev => {
+      const { [produkId]: _, ...sisa } = prev;
+      // Produk yang sudah ada tetap di tempatnya, supaya daftar di lembar bayar tidak berpindah saat mengetik
+      return jumlah > 0 ? { ...prev, [produkId]: jumlah } : sisa;
+    });
+  };
+
   const clearCart = () => {
     setCart({});
     setJumlahBayarTunai(0);
@@ -858,6 +870,7 @@ export default function KasirPage() {
 
   const totalAkhir = Math.max(0, subtotalProduk + totalOngkir - diskon);
   const kembalian = Math.max(0, jumlahBayarTunai - totalAkhir);
+  const uangKurang = metodePembayaran === 'tunai' && !isDelivery && jumlahBayarTunai !== 0 && jumlahBayarTunai < totalAkhir;
 
   // Process Transaction
   // Pengantar untuk pesanan antar: pilihan kasir, atau otomatis pengantar terakhir pelanggan ini (kosong = belum ditugaskan)
@@ -908,6 +921,13 @@ export default function KasirPage() {
         alert(`Transaksi melebihi Limit Hutang! Limit: ${AppStore.formatRupiah(limit)}, Hutang Sekarang: ${AppStore.formatRupiah(hutangSekarang)}`);
         return;
       }
+    }
+
+    // Uang diterima boleh dikosongkan (dianggap uang pas), tetapi kalau diisi harus cukup
+    if (uangKurang) {
+      alert(`Uang diterima masih kurang ${AppStore.formatRupiah(totalAkhir - jumlahBayarTunai)}. Betulkan angkanya, atau kosongkan kalau uangnya pas.`);
+      document.getElementById('uang-diterima')?.focus();
+      return;
     }
 
     // Peringatan pesanan kembar: pelanggan sama, isi sama, baru dibuat atau masih menunggu dikirim
@@ -1083,36 +1103,6 @@ export default function KasirPage() {
     }
   };
 
-  // Active shift cash calculations for Kasir POS Header
-  const activeShiftInfo = AppStore.getShiftAktif();
-  const shiftBukaTime = activeShiftInfo ? new Date(activeShiftInfo.waktu_buka).getTime() : 0;
-  const shiftPesananList = activeShiftInfo
-    ? pesananList.filter(p => new Date(p.created_at).getTime() >= shiftBukaTime)
-    : pesananList.filter(p => new Date(p.created_at).toDateString() === new Date().toDateString());
-  
-  const allPengeluaranList = AppStore.getPengeluaran();
-  const shiftPengeluaranList = activeShiftInfo
-    ? allPengeluaranList.filter(p => new Date(p.tanggal).getTime() >= shiftBukaTime)
-    : allPengeluaranList.filter(p => new Date(p.tanggal).toDateString() === new Date().toDateString());
-
-  const modalAwalKasir = activeShiftInfo ? activeShiftInfo.saldo_awal : 0;
-
-  // Tunai langsung (pesanan antar tunai tidak dihitung, uangnya lewat kurir) + setoran kurir yang diterima
-  const awalHariIniKasir = new Date(); awalHariIniKasir.setHours(0, 0, 0, 0);
-  const kasLaciKasir = AppStore.hitungKasLaci(modalAwalKasir, activeShiftInfo ? shiftBukaTime : awalHariIniKasir.getTime());
-  const totalTunaiShift = kasLaciKasir.tunaiLangsung;
-  const totalSetoranShift = kasLaciKasir.setoranKurir;
-  const uangDiKurir = AppStore.getTotalUangDiKurir();
-
-  const totalPengeluaranShiftKeluar = kasLaciKasir.keluar;
-  const totalPengembalianKasbonShift = kasLaciKasir.kasbonKembali;
-  const totalDiserahkanOwnerShift = kasLaciKasir.diserahkanOwner;
-
-  const saldoKasDiTangan = Math.max(0, kasLaciKasir.ekspektasi);
-
-  const alertCount = (isWaterStockCriticalCalc ? 1 : 0) + pendingDelivery.length;
-  const alertUrgent = isWaterStockCriticalCalc || delayedPending.length > 0;
-
   // Pelanggan lama belum punya zona: kasir bisa menyimpan zona yang dipilih ke data pelanggan
   const simpanZonaKePelanggan = () => {
     if (!selectedKontak) return;
@@ -1131,11 +1121,30 @@ export default function KasirPage() {
     setShowCheckout(true);
   };
 
-  // Buka menu lain dari "Lainnya": tutup lembar menu dulu
-  const openFromMenu = (fn: () => void) => () => {
-    setShowMenuLainnya(false);
-    fn();
-  };
+  // Tugas yang ditekan di menu samping dibuka di sini
+  const tugasKasir = useTugasKasir();
+  useEffect(() => {
+    if (!tugasKasir || !sudahDimuat) return;
+    const tugas = ambilTugasKasir();
+    if (!tugas) return;
+    const butuhShift = AppStore.getCurrentUser().role === 'kasir' && !AppStore.getShiftAktif(AppStore.getCurrentUser().id);
+    if (tugas === 'antaran') setShowAlertPanel(true);
+    else if (tugas === 'setoran_kurir') { if (butuhShift) setShowBukaShiftModal(true); else setShowSetoranKurir(true); }
+    else if (tugas === 'serah_owner') { if (butuhShift) setShowBukaShiftModal(true); else setShowSerahOwner(true); }
+    else if (tugas === 'bayar_utang') openBayarHutangModal();
+    else if (tugas === 'pengeluaran') setShowAddPengeluaranModal(true);
+    else if (tugas === 'hutang_toko') setShowAddHutangTokoModal(true);
+    else if (tugas === 'pelanggan_baru') setShowAddKontakModal(true);
+    else if (tugas === 'cetak_ulang') {
+      const saya = AppStore.getCurrentUser().id;
+      const terakhir = AppStore.getPesanan()
+        .filter(p => p.kasir_id === saya && p.status_pesanan !== 'batal')
+        .reduce<Pesanan | null>((a, p) => (!a || new Date(p.created_at).getTime() > new Date(a.created_at).getTime() ? p : a), null);
+      if (terakhir) setActiveReceipt(terakhir);
+      else alert('Belum ada struk yang bisa dicetak ulang.');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tugasKasir, sudahDimuat]);
 
   // Esc menutup lembar yang sedang terbuka
   useEffect(() => {
@@ -1143,7 +1152,6 @@ export default function KasirPage() {
       if (e.key === 'Escape') {
         setShowCheckout(false);
         setShowAlertPanel(false);
-        setShowMenuLainnya(false);
       }
     };
     window.addEventListener('keydown', onKey);
@@ -1182,7 +1190,7 @@ export default function KasirPage() {
   }, [showCheckout, cartItems.length]);
 
   return (
-    <div className={`page-stack${cartItems.length > 0 ? ' has-sticky' : ''}`}>
+    <div className={`page-stack halaman-kasir${cartItems.length > 0 ? ' has-sticky' : ''}`}>
       {/* Modals */}
       <ReceiptModal pesanan={activeReceipt} onClose={() => setActiveReceipt(null)} />
       <ExpenseReceiptModal pengeluaran={activeExpenseReceipt} onClose={() => setActiveExpenseReceipt(null)} />
@@ -1226,87 +1234,23 @@ export default function KasirPage() {
         </div>
       )}
 
+      {/* Hanya yang mendesak yang muncul di sini. Daftar lengkapnya dibuka dari menu samping. */}
+      {(delayedPending.length > 0 || isWaterStockCriticalCalc) && (
+        <button type="button" className="garis-peringatan" aria-haspopup="dialog" onClick={() => setShowAlertPanel(true)}>
+          <AlertTriangle size={20} aria-hidden="true" className={hasActiveAlarm ? 'animate-pulse' : undefined} />
+          <span>
+            {[
+              delayedPending.length > 0 ? `${delayedPending.length} antaran terlambat` : '',
+              isWaterStockCriticalCalc ? `stok air tinggal ${currentStokAirBakuCalc.toLocaleString('id-ID')} L` : ''
+            ].filter(Boolean).join(', ').replace(/^s/, 'S')}
+          </span>
+          <strong>Lihat</strong>
+        </button>
+      )}
+
       <PesananOnlinePanel mode="kasir" />
 
       <PeganganKasirCard />
-
-      {/* RINGKAS: kas laci, antaran/peringatan, dan menu tugas jarang */}
-      <div className="glass-card" style={{ padding: '12px 14px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            onClick={() => setShowKasDetail(v => !v)}
-            aria-expanded={showKasDetail}
-            className="strip-main"
-            style={{
-              display: 'flex', alignItems: 'center', gap: '8px', textAlign: 'left',
-              background: 'rgba(16, 185, 129, 0.12)', border: '1px solid rgba(52, 211, 153, 0.4)',
-              borderRadius: '12px', padding: '6px 10px', color: 'inherit', cursor: 'pointer'
-            }}
-          >
-            <Banknote size={22} color="#34d399" aria-hidden="true" />
-            <span style={{ flex: 1 }}>
-              <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Kas laci saat ini</span>
-              <strong style={{ fontSize: '1.1rem', color: 'var(--c-green)' }}>{AppStore.formatRupiah(saldoKasDiTangan)}</strong>
-            </span>
-            {showKasDetail ? <ChevronUp size={18} color="#94a3b8" aria-hidden="true" /> : <ChevronDown size={18} color="#94a3b8" aria-hidden="true" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setShowAlertPanel(true)}
-            className="btn btn-secondary strip-btn"
-            aria-label={`Antaran dan peringatan, ${alertCount} item${alertUrgent ? ', ada yang mendesak' : ''}`}
-            style={{ position: 'relative', padding: '10px 12px', borderColor: alertUrgent ? 'var(--c-red)' : undefined, color: alertUrgent ? 'var(--c-red-soft)' : undefined }}
-          >
-            <Bell size={18} aria-hidden="true" className={hasActiveAlarm || hasWaterStockAlarmAudio ? 'animate-pulse' : undefined} />
-            Antaran
-            {alertCount > 0 && (
-              <span aria-hidden="true" style={{
-                minWidth: '22px', height: '22px', padding: '0 6px', borderRadius: '11px', fontSize: '0.75rem', fontWeight: 800,
-                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                background: alertUrgent ? '#dc2626' : '#b45309', color: '#ffffff'
-              }}>
-                {alertCount}
-              </span>
-            )}
-          </button>
-
-          <button type="button" onClick={() => setShowMenuLainnya(true)} className="btn btn-secondary strip-btn" aria-haspopup="dialog" style={{ padding: '10px 12px' }}>
-            <MoreHorizontal size={18} aria-hidden="true" /> Lainnya
-          </button>
-        </div>
-
-        {showKasDetail && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '8px', marginTop: '10px', fontSize: '0.85rem' }}>
-            <div style={{ background: 'var(--inset-70)', padding: '8px 12px', borderRadius: '10px' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Modal awal: </span>
-              <strong>{AppStore.formatRupiah(modalAwalKasir)}</strong>
-            </div>
-            <div style={{ background: 'var(--inset-70)', padding: '8px 12px', borderRadius: '10px' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Tunai masuk: </span>
-              <strong style={{ color: 'var(--c-sky)' }}>+{AppStore.formatRupiah(totalTunaiShift + totalSetoranShift + totalPengembalianKasbonShift)}</strong>
-            </div>
-            <div style={{ background: 'var(--inset-70)', padding: '8px 12px', borderRadius: '10px' }}>
-              <span style={{ color: 'var(--text-muted)' }}>Pengeluaran: </span>
-              <strong style={{ color: 'var(--c-red)' }}>-{AppStore.formatRupiah(totalPengeluaranShiftKeluar)}</strong>
-            </div>
-            {totalDiserahkanOwnerShift > 0 && (
-              <div style={{ background: 'var(--inset-70)', padding: '8px 12px', borderRadius: '10px' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Diserahkan ke owner: </span>
-                <strong style={{ color: 'var(--c-red)' }}>-{AppStore.formatRupiah(totalDiserahkanOwnerShift)}</strong>
-              </div>
-            )}
-            {(uangDiKurir > 0 || totalSetoranShift > 0) && (
-              <div style={{ background: 'var(--inset-70)', padding: '8px 12px', borderRadius: '10px' }}>
-                <span style={{ color: 'var(--text-muted)' }}>Uang di kurir: </span>
-                <strong style={{ color: uangDiKurir > 0 ? 'var(--c-amber)' : 'var(--c-green)' }}>{AppStore.formatRupiah(uangDiKurir)}</strong>
-                {totalSetoranShift > 0 && <span style={{ color: 'var(--text-muted)', fontSize: '0.85rem' }}> (setoran shift ini {AppStore.formatRupiah(totalSetoranShift)})</span>}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
 
       {/* PILIH PRODUK */}
       <section aria-labelledby="judul-produk">
@@ -1350,7 +1294,7 @@ export default function KasirPage() {
                     >
                       <Minus size={18} aria-hidden="true" />
                     </button>
-                    <span className="qty" aria-live="polite">{qty}</span>
+                    <AngkaJumlah nilai={qty} nama={prod.nama_produk} onUbah={(n) => setQuantity(prod.id, n)} />
                     <button type="button" className="plus" onClick={() => updateQuantity(prod.id, 1)} aria-label={`Tambah ${prod.nama_produk}`}>
                       <Plus size={18} aria-hidden="true" />
                     </button>
@@ -1382,7 +1326,7 @@ export default function KasirPage() {
       {/* LEMBAR PEMBAYARAN */}
       {showCheckout && (
         <div className="sheet-overlay" onClick={() => setShowCheckout(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="judul-bayar" onClick={(e) => e.stopPropagation()}>
+          <div className="sheet lembar-bayar" role="dialog" aria-modal="true" aria-labelledby="judul-bayar" onClick={(e) => e.stopPropagation()}>
             <div className="sheet-header">
               <h2 id="judul-bayar" className="sheet-title">Pembayaran</h2>
               <button type="button" className="icon-btn" aria-label="Tutup pembayaran" onClick={() => setShowCheckout(false)}>
@@ -1390,6 +1334,7 @@ export default function KasirPage() {
               </button>
             </div>
 
+            <div className="isi-bayar">
             {/* Daftar pesanan dengan pengubah jumlah */}
             <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
               {cartItems.map(item => (
@@ -1405,7 +1350,7 @@ export default function KasirPage() {
                     <button type="button" onClick={() => updateQuantity(item.produk_id, -1)} aria-label={`Kurangi ${item.nama_produk}`}>
                       <Minus size={18} aria-hidden="true" />
                     </button>
-                    <span className="qty">{item.jumlah}</span>
+                    <AngkaJumlah nilai={item.jumlah} nama={item.nama_produk} onUbah={(n) => setQuantity(item.produk_id, n)} />
                     <button type="button" className="plus" onClick={() => updateQuantity(item.produk_id, 1)} aria-label={`Tambah ${item.nama_produk}`}>
                       <Plus size={18} aria-hidden="true" />
                     </button>
@@ -1551,23 +1496,19 @@ export default function KasirPage() {
               )}
             </div>
 
-            {/* Total */}
-            <div style={{ marginTop: '14px', background: 'var(--inset-80)', padding: '14px', borderRadius: '14px', border: '1px solid var(--glass-border)' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', color: 'var(--text-muted)' }}>
-                <span>Subtotal produk</span>
-                <span>{AppStore.formatRupiah(subtotalProduk)}</span>
-              </div>
-              {isDelivery && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.95rem', color: 'var(--c-amber)', marginTop: '4px' }}>
+            {/* Rincian ongkir. Totalnya selalu terlihat di bawah lembar. */}
+            {isDelivery && (
+              <div style={{ marginTop: '14px', background: 'var(--inset-80)', padding: '12px 14px', borderRadius: '14px', border: '1px solid var(--glass-border)', fontSize: '0.95rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
+                  <span>Subtotal produk</span>
+                  <span>{AppStore.formatRupiah(subtotalProduk)}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--c-amber)', marginTop: '4px' }}>
                   <span>Ongkir ({totalUnitOngkir} unit x {AppStore.formatRupiah(tarifOngkirPerUnit)})</span>
                   <span>+{AppStore.formatRupiah(totalOngkir)}</span>
                 </div>
-              )}
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', marginTop: '8px', paddingTop: '8px', borderTop: '1px dashed var(--glass-border)' }}>
-                <span>TOTAL</span>
-                <span>{AppStore.formatRupiah(totalAkhir)}</span>
               </div>
-            </div>
+            )}
 
             {/* Metode pembayaran: satu ketukan, tanpa dropdown */}
             <div style={{ marginTop: '14px' }}>
@@ -1588,7 +1529,10 @@ export default function KasirPage() {
               </div>
             </div>
 
-            {metodePembayaran === 'tunai' && (
+            {metodePembayaran === 'tunai' && isDelivery && (
+              <p style={{ margin: '14px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>Dibayar tunai ke pengantar saat barang sampai.</p>
+            )}
+            {metodePembayaran === 'tunai' && !isDelivery && (
               <div className="form-group" style={{ marginTop: '14px', marginBottom: 0 }}>
                 <label className="form-label" htmlFor="uang-diterima">Uang diterima</label>
                 <input
@@ -1598,7 +1542,8 @@ export default function KasirPage() {
                   className="form-input"
                   value={jumlahBayarTunai || ''}
                   onChange={(e) => setJumlahBayarTunai(Number(e.target.value))}
-                  placeholder="0"
+                  placeholder="Kosongkan kalau uangnya pas"
+                  aria-invalid={uangKurang || undefined}
                 />
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '6px' }}>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => setJumlahBayarTunai(totalAkhir)}>Uang pas</button>
@@ -1608,67 +1553,30 @@ export default function KasirPage() {
                     </button>
                   ))}
                 </div>
-                {jumlahBayarTunai > 0 && (
-                  <div role="status" style={{ fontSize: '1rem', fontWeight: 700, marginTop: '8px', color: jumlahBayarTunai >= totalAkhir ? 'var(--c-green)' : 'var(--c-red)' }}>
-                    {jumlahBayarTunai >= totalAkhir
-                      ? `Kembalian: ${AppStore.formatRupiah(kembalian)}`
-                      : `Kurang: ${AppStore.formatRupiah(totalAkhir - jumlahBayarTunai)}`}
-                  </div>
-                )}
               </div>
             )}
 
-            <button type="button" onClick={handleProcessOrder} className="btn btn-success btn-lg" style={{ width: '100%', marginTop: '16px' }}>
-              <Check size={20} aria-hidden="true" /> Proses dan cetak struk
-            </button>
             <button
               type="button"
               onClick={() => { clearCart(); setShowCheckout(false); setShowOpsi(false); }}
               className="btn btn-secondary"
-              style={{ width: '100%', marginTop: '8px' }}
+              style={{ width: '100%', marginTop: '16px' }}
             >
               Kosongkan keranjang
             </button>
-          </div>
-        </div>
-      )}
-
-      {/* MENU LAINNYA: tugas yang jarang dipakai */}
-      {showMenuLainnya && (
-        <div className="sheet-overlay" onClick={() => setShowMenuLainnya(false)}>
-          <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="judul-lainnya" onClick={(e) => e.stopPropagation()}>
-            <div className="sheet-header">
-              <h2 id="judul-lainnya" className="sheet-title">Menu Lainnya</h2>
-              <button type="button" className="icon-btn" aria-label="Tutup menu lainnya" onClick={() => setShowMenuLainnya(false)}>
-                <X size={20} aria-hidden="true" />
-              </button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {[
-                { Icon: Truck, title: 'Setoran kurir', desc: uangDiKurir > 0 ? ('Uang di kurir saat ini ' + AppStore.formatRupiah(uangDiKurir)) : 'Terima uang tunai dari kurir', action: () => { if (needsShift) { setShowBukaShiftModal(true); } else { setShowSetoranKurir(true); } } },
-                { Icon: HandCoins, title: 'Serahkan uang ke owner', desc: 'Setor uang laci kapan saja, tidak harus saat tutup shift', action: () => { if (needsShift) { setShowBukaShiftModal(true); } else { setShowSerahOwner(true); } } },
-                { Icon: CreditCard, title: 'Bayar utang pelanggan', desc: 'Catat pelunasan utang pelanggan', action: () => openBayarHutangModal() },
-                { Icon: TrendingDown, title: 'Catat pengeluaran kas', desc: 'Bensin, gaji, beli air baku, dan lainnya', action: () => setShowAddPengeluaranModal(true) },
-                { Icon: FileText, title: 'Catat hutang toko', desc: 'Utang toko ke karyawan atau pihak ketiga', action: () => setShowAddHutangTokoModal(true) },
-                { Icon: UserPlus, title: 'Tambah pelanggan baru', desc: 'Daftarkan pelanggan atau reseller', action: () => setShowAddKontakModal(true) },
-              ].map(({ Icon, title, desc, action }) => (
-                <button
-                  key={title}
-                  type="button"
-                  onClick={openFromMenu(action)}
-                  style={{
-                    display: 'flex', alignItems: 'center', gap: '12px', textAlign: 'left', minHeight: '60px',
-                    padding: '10px 14px', borderRadius: '12px', border: '1px solid var(--glass-border)',
-                    background: 'var(--w-5)', color: 'inherit', cursor: 'pointer'
-                  }}
-                >
-                  <Icon size={22} color="#38bdf8" aria-hidden="true" />
-                  <span>
-                    <span style={{ display: 'block', fontWeight: 700 }}>{title}</span>
-                    <span style={{ display: 'block', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{desc}</span>
-                  </span>
-                </button>
-              ))}
+
+            <div className="kaki-bayar">
+              <div className="total"><span>TOTAL</span><strong>{AppStore.formatRupiah(totalAkhir)}</strong></div>
+              {metodePembayaran === 'tunai' && !isDelivery && jumlahBayarTunai > 0 && (
+                <div role="status" className="kembalian" style={{ color: uangKurang ? 'var(--c-red)' : 'var(--c-green)' }}>
+                  <span>{uangKurang ? 'Uangnya kurang' : 'Kembalian'}</span>
+                  <strong>{AppStore.formatRupiah(uangKurang ? totalAkhir - jumlahBayarTunai : kembalian)}</strong>
+                </div>
+              )}
+              <button type="button" onClick={handleProcessOrder} className="btn btn-success btn-lg" style={{ width: '100%' }}>
+                <Check size={20} aria-hidden="true" /> Proses dan cetak struk
+              </button>
             </div>
           </div>
         </div>

@@ -1,9 +1,11 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import LogoTetes from '@/components/LogoTetes';
 import { TAB_DASHBOARD, bukaTabDashboard, useTabDashboard } from '@/lib/tabDashboard';
+import { TugasKasir, antaranBelumTerkirim, mintaTugasKasir, stokAirMenipis } from '@/lib/kasir';
+import KasLaciSheet from '@/components/KasLaciSheet';
 import { usePathname, useRouter } from 'next/navigation';
 import { AppStore } from '@/lib/store';
 import { namaCetak } from '@/lib/cetak';
@@ -14,7 +16,7 @@ import GantiPasswordModal from '@/components/GantiPasswordModal';
 import NotifikasiPushTombol from '@/components/NotifikasiPushTombol';
 import NotifikasiPanel from '@/components/NotifikasiPanel';
 import { 
-  ShoppingCart, Users, Package, MapPin, 
+  ShoppingCart, Users, Package, MapPin, CreditCard, HandCoins, TrendingDown, UserPlus, Printer,
   LayoutDashboard, Truck, LogOut, Receipt, ChevronDown, ChevronUp, LucideIcon, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react';
 import { getTheme, setTheme, Theme } from '@/lib/theme';
@@ -40,7 +42,11 @@ export default function Navbar() {
     setDepoName(namaCetak(p));
   };
 
-  const [kasDiTanganNav, setKasDiTanganNav] = useState<number>(0);
+  const [kasNav, setKasNav] = useState<ReturnType<typeof AppStore.hitungKasLaci> | null>(null);
+  const [showKas, setShowKas] = useState<boolean>(false);
+  const tutupKas = useCallback(() => setShowKas(false), []);
+  const [perluDiantar, setPerluDiantar] = useState<number>(0); // antaran belum terkirim, ditambah satu kalau stok air menipis
+  const [kurirBawaUang, setKurirBawaUang] = useState<number>(0);
   const [notifCount, setNotifCount] = useState<number>(0);
   const [notifList, setNotifList] = useState<NotifikasiOwner[]>([]);
   const [showNotif, setShowNotif] = useState<boolean>(false);
@@ -53,13 +59,10 @@ export default function Navbar() {
   const pesananMasukSebelumnya = React.useRef<number | null>(null);
 
   const calculateKasDiTangan = () => {
-    const activeShift = AppStore.getShiftAktif();
-    const awalHariIni = new Date(); awalHariIni.setHours(0, 0, 0, 0);
-    const kas = activeShift
-      ? AppStore.hitungKasLaci(activeShift.saldo_awal, new Date(activeShift.waktu_buka).getTime())
-      : AppStore.hitungKasLaci(0, awalHariIni.getTime());
-
-    setKasDiTanganNav(Math.max(0, kas.ekspektasi));
+    // Tanpa shift tidak ada modal awal, jadi angkanya tidak bermakna dan tidak ditampilkan
+    setKasNav(AppStore.getKasLaciAktif());
+    setPerluDiantar(antaranBelumTerkirim(AppStore.getPesanan()).length + (stokAirMenipis(AppStore.getPengaturan()) ? 1 : 0));
+    setKurirBawaUang(AppStore.getSaldoKurirList().filter(k => k.saldo > 0).length);
     const peranNotif = AppStore.getCurrentUser().role;
     if (peranNotif === 'owner' || peranNotif === 'admin') AppStore.rapikanNotifikasi();
     setNotifCount(AppStore.jumlahNotifikasiBelumDibaca() + AppStore.jumlahPermintaanMenunggu());
@@ -220,16 +223,47 @@ export default function Navbar() {
     ? (syncStatus.pending > 0 ? `Mengirim ${syncStatus.pending} data` : 'Tersinkron')
     : `Offline${syncStatus.pending > 0 ? ` (${syncStatus.pending} antre)` : ''}`;
 
-  type ItemMenu = { href: string; nama: string; Ikon: LucideIcon; jumlah?: number; ketJumlah?: string };
+  // Halaman kasir dibuka owner lewat tautan: menunya ikut tampil, karena semua tugas kasir ada di menu
+  const layarKasir = role === 'kasir' || (role === 'owner' && pathname === '/kasir');
+  const bukaTugas = (t: TugasKasir) => {
+    setMenuOpen(false);
+    mintaTugasKasir(t);
+    if (pathname !== '/kasir') router.push('/kasir');
+  };
+
+  type ItemMenu = { href: string; tugas?: TugasKasir; nama: string; Ikon: LucideIcon; jumlah?: number; ketJumlah?: string };
   const online: ItemMenu = { href: '/kasir/pesanan-masuk', nama: 'Pesanan Online', Ikon: Inbox, jumlah: pesananMasukBaru, ketJumlah: 'pesanan online baru' };
   const peta: ItemMenu = { href: '/peta', nama: 'Peta Pelanggan', Ikon: Map };
   const pelanggan: ItemMenu = { href: '/admin/kontak', nama: 'Pelanggan & Reseller', Ikon: Users, jumlah: berhutang, ketJumlah: 'pelanggan berhutang' };
   const rekap: ItemMenu = { href: '/rekap', nama: 'Rekap Penjualan', Ikon: BarChart3 };
   const panduan: ItemMenu = { href: '/panduan', nama: 'Panduan', Ikon: BookOpen };
 
-  // Menu tiap peran. Hanya owner yang menunya cukup panjang untuk dikelompokkan.
+  const tugas = (t: TugasKasir, nama: string, Ikon: LucideIcon, jumlah?: number, ketJumlah?: string): ItemMenu => ({ href: `tugas-${t}`, tugas: t, nama, Ikon, jumlah, ketJumlah });
+  const menuKasir: { judul?: string; isi: ItemMenu[] }[] = [
+    { isi: [{ href: '/kasir', nama: 'POS Kasir', Ikon: ShoppingCart, jumlah: tampilPesananMasuk ? 0 : pesananMasukBaru, ketJumlah: 'pesanan online baru' }] },
+    { judul: 'Antaran', isi: [
+      tugas('antaran', 'Antaran dan peringatan', Bell, perluDiantar, 'antaran dan peringatan'),
+      ...(tampilPesananMasuk ? [online] : []),
+      tugas('setoran_kurir', 'Setoran kurir', Truck, kurirBawaUang, 'kurir membawa uang'),
+    ] },
+    { judul: 'Uang kas', isi: [
+      tugas('bayar_utang', 'Bayar utang pelanggan', CreditCard),
+      tugas('serah_owner', 'Serahkan uang ke owner', HandCoins),
+      tugas('pengeluaran', 'Catat pengeluaran kas', TrendingDown),
+      tugas('hutang_toko', 'Catat hutang toko', FileText),
+    ] },
+    { judul: 'Pelanggan', isi: [tugas('pelanggan_baru', 'Tambah pelanggan baru', UserPlus), peta] },
+    { judul: 'Laporan dan bantuan', isi: [
+      { href: '/kasir/shift', nama: 'Rekap Shift', Ikon: Receipt }, rekap,
+      tugas('cetak_ulang', 'Cetak ulang struk terakhir', Printer), panduan,
+    ] },
+  ];
+  const angkaMenuKasir = layarKasir ? perluDiantar + kurirBawaUang + pesananMasukBaru : 0;
+
+  // Menu tiap peran. Owner dan kasir menunya cukup panjang untuk dikelompokkan.
   const menu: { judul?: string; isi: ItemMenu[] }[] =
-    role === 'owner' ? [
+    role === 'owner' && layarKasir ? [{ isi: [{ href: '/owner/dashboard', nama: 'Dashboard Owner', Ikon: LayoutDashboard }] }, ...menuKasir]
+    : role === 'owner' ? [
       { isi: [{ href: '/owner/dashboard', nama: 'Dashboard Owner', Ikon: LayoutDashboard }] },
       { judul: 'Penjualan dan uang', isi: [
         { href: '/owner/keuangan', nama: 'Keuangan Owner', Ikon: Wallet, jumlah: menungguSetoran, ketJumlah: 'setoran menunggu' },
@@ -246,11 +280,7 @@ export default function Navbar() {
     ]
     : role === 'admin' ? [{ isi: [{ href: '/owner/dashboard', nama: 'Dashboard Admin', Ikon: LayoutDashboard }, pelanggan, peta, rekap, panduan] }]
     : role === 'pengantar' ? [{ isi: [{ href: '/pengantar', nama: 'Antaran Lapangan', Ikon: Truck, jumlah: onlineAntaran, ketJumlah: 'pesanan online untuk diantar' }, rekap, panduan] }]
-    : role === 'kasir' ? [{ isi: [
-        { href: '/kasir', nama: 'POS Kasir', Ikon: ShoppingCart, jumlah: tampilPesananMasuk ? 0 : pesananMasukBaru, ketJumlah: 'pesanan online baru' },
-        ...(tampilPesananMasuk ? [online] : []),
-        { href: '/kasir/shift', nama: 'Rekap Shift', Ikon: Receipt }, rekap, peta, panduan,
-      ] }]
+    : role === 'kasir' ? menuKasir
     : [{ isi: [panduan] }];
 
   return (
@@ -258,10 +288,11 @@ export default function Navbar() {
     <button
       type="button"
       className="icon-btn nav-buka-samping no-print"
-      aria-label="Tampilkan menu samping"
+      aria-label={angkaMenuKasir > 0 ? `Tampilkan menu samping, ${angkaMenuKasir} perlu dilihat` : 'Tampilkan menu samping'}
       onClick={() => ubahMenuSamping(false)}
     >
       <PanelLeftOpen size={20} aria-hidden="true" />
+      {angkaMenuKasir > 0 && <span aria-hidden="true" className="nav-angka nav-angka-lonceng">{angkaMenuKasir}</span>}
     </button>
     <nav className="glass-card app-nav no-print" aria-label="Menu utama">
       <div className="nav-top">
@@ -313,20 +344,22 @@ export default function Navbar() {
           <button
             type="button"
             className="icon-btn nav-menu-btn"
-            aria-label={menuOpen ? 'Tutup menu' : 'Buka menu'}
+            style={{ position: 'relative' }}
+            aria-label={menuOpen ? 'Tutup menu' : angkaMenuKasir > 0 ? `Buka menu, ${angkaMenuKasir} perlu dilihat` : 'Buka menu'}
             aria-expanded={menuOpen}
             aria-controls="nav-panel"
             onClick={() => setMenuOpen(open => !open)}
           >
             {menuOpen ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
+            {!menuOpen && angkaMenuKasir > 0 && <span aria-hidden="true" className="nav-angka nav-angka-lonceng">{angkaMenuKasir}</span>}
           </button>
         </div>
 
-        {role === 'kasir' && (
-          <div className="nav-kas">
+        {layarKasir && kasNav && (
+          <button type="button" className={`nav-kas${kasNav.ekspektasi < 0 ? ' minus' : ''}`} aria-haspopup="dialog" onClick={() => setShowKas(true)}>
             <span className="nav-kas-label">Kas di tangan</span>
-            <strong>{AppStore.formatRupiah(kasDiTanganNav)}</strong>
-          </div>
+            <strong>{AppStore.formatRupiah(kasNav.ekspektasi)}</strong>
+          </button>
         )}
       </div>
 
@@ -338,7 +371,12 @@ export default function Navbar() {
           {menu.map((kelompok, i) => (
             <div key={i} className="nav-kelompok" role="group" aria-label={kelompok.judul}>
               {kelompok.judul && <div className="nav-judul" aria-hidden="true">{kelompok.judul}</div>}
-              {kelompok.isi.map(({ href, nama, Ikon, jumlah, ketJumlah }) => (
+              {kelompok.isi.map(({ href, tugas: t, nama, Ikon, jumlah, ketJumlah }) => t ? (
+                <button key={href} type="button" className="nav-item" aria-haspopup="dialog" onClick={() => bukaTugas(t)}>
+                  <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
+                  {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
+                </button>
+              ) : (
                 <React.Fragment key={href}>
                   <Link href={href} className={`nav-item ${href === DASHBOARD ? 'nav-induk' : ''}`} aria-current={pathname === href ? 'page' : undefined}
                     onClick={href === DASHBOARD ? () => bukaTabDashboard('overview') : undefined}>
@@ -411,6 +449,7 @@ export default function Navbar() {
         </div>
       </div>
 
+      {showKas && kasNav && <KasLaciSheet kas={kasNav} onClose={tutupKas} />}
       <GantiPasswordModal isOpen={showGantiPassword} onClose={() => setShowGantiPassword(false)} />
       <NotifikasiPanel isOpen={showNotif} onClose={() => setShowNotif(false)} daftar={notifList} />
 
