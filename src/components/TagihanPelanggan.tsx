@@ -4,6 +4,7 @@ import React from 'react';
 import { AppStore } from '@/lib/store';
 import { GalonPinjamanPelanggan, Kontak } from '@/lib/types';
 import { linkWa, normalisasiHp } from '@/lib/telepon';
+import { cocokCari } from '@/lib/pelanggan';
 import { MessageCircle } from 'lucide-react';
 
 // Dua daftar di halaman Pelanggan & Reseller: pelanggan yang berhutang dan galon depo yang sedang dipinjam.
@@ -18,12 +19,15 @@ function TombolWa({ hp, teks, label, nama }: { hp?: string; teks: string; label:
   );
 }
 
-const cocok = (cari: string, ...isi: (string | undefined)[]) => isi.some(x => (x || '').toLowerCase().includes(cari.trim().toLowerCase()));
+// Nama yang bisa diketuk untuk membuka rincian pelanggan
+function Nama({ nama, onKlik }: { nama: string; onKlik?: () => void }) {
+  return onKlik ? <button type="button" className="nama-tombol" onClick={onKlik}>{nama}</button> : <strong style={{ whiteSpace: 'normal' }}>{nama}</strong>;
+}
 
-export function DaftarBerhutang({ kontak, cari }: { kontak: Kontak[]; cari: string }) {
+export function DaftarBerhutang({ kontak, cari, onBuka }: { kontak: Kontak[]; cari: string; onBuka?: (id: string) => void }) {
   const fmt = (n: number) => AppStore.formatRupiah(n);
   const semua = kontak.filter(k => (k.hutang_saat_ini || 0) > 0).sort((a, b) => (b.hutang_saat_ini || 0) - (a.hutang_saat_ini || 0));
-  const tampil = semua.filter(k => cocok(cari, k.nama, k.no_hp, k.alamat));
+  const tampil = semua.filter(k => cocokCari(cari, k));
   return (
     <section className="glass-card animate-fade-in" aria-labelledby="judul-berhutang" style={{ padding: '16px 18px' }}>
       <h2 id="judul-berhutang" className="angka-judul">Total hutang pelanggan</h2>
@@ -39,7 +43,7 @@ export function DaftarBerhutang({ kontak, cari }: { kontak: Kontak[]; cari: stri
             return (
               <li key={k.id}>
                 <div>
-                  <strong style={{ whiteSpace: 'normal' }}>{k.nama}</strong>
+                  <Nama nama={k.nama} onKlik={onBuka && (() => onBuka(k.id))} />
                   <small>{k.tipe === 'reseller' ? 'Reseller' : 'Pelanggan'}{k.alamat ? `, ${k.alamat}` : ''}</small>
                   {hutang > batas && <small style={{ color: 'var(--c-red)', fontWeight: 600 }}>{batas > 0 ? `Melebihi batas ${fmt(batas)}` : 'Batas hutangnya Rp 0'}</small>}
                 </div>
@@ -56,14 +60,14 @@ export function DaftarBerhutang({ kontak, cari }: { kontak: Kontak[]; cari: stri
   );
 }
 
-export function DaftarGalonDipinjam({ pinjaman, kontak, cari }: { pinjaman: GalonPinjamanPelanggan[]; kontak: Kontak[]; cari: string }) {
+export function DaftarGalonDipinjam({ pinjaman, kontak, cari, onBuka }: { pinjaman: GalonPinjamanPelanggan[]; kontak: Kontak[]; cari: string; onBuka?: (id: string) => void }) {
   const kontakDari = (g: GalonPinjamanPelanggan) => kontak.find(k => g.kontak_id ? k.id === g.kontak_id : k.nama.trim().toLowerCase() === g.nama_pelanggan.trim().toLowerCase());
   const sejak = (t?: string) => {
     if (!t) return '';
     const d = new Date(t);
     return isNaN(d.getTime()) ? t : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
   };
-  const tampil = pinjaman.filter(g => cocok(cari, g.nama_pelanggan, kontakDari(g)?.no_hp, g.catatan)).sort((a, b) => b.jumlah_galon - a.jumlah_galon);
+  const tampil = pinjaman.filter(g => cocokCari(cari, { nama: g.nama_pelanggan, no_hp: kontakDari(g)?.no_hp, alamat: g.catatan })).sort((a, b) => b.jumlah_galon - a.jumlah_galon);
   return (
     <section className="glass-card animate-fade-in" aria-labelledby="judul-galon-pinjam" style={{ padding: '16px 18px' }}>
       <h2 id="judul-galon-pinjam" className="angka-judul">Total galon dipinjam</h2>
@@ -75,7 +79,7 @@ export function DaftarGalonDipinjam({ pinjaman, kontak, cari }: { pinjaman: Galo
           {tampil.map((g, i) => (
             <li key={g.id || i}>
               <div>
-                <strong style={{ whiteSpace: 'normal' }}>{g.nama_pelanggan}</strong>
+                <Nama nama={g.nama_pelanggan} onKlik={onBuka && kontakDari(g) ? () => onBuka(kontakDari(g)!.id) : undefined} />
                 {g.tanggal_pinjam && <small>Sejak {sejak(g.tanggal_pinjam)}</small>}
                 {g.catatan && <small>{g.catatan}</small>}
               </div>

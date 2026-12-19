@@ -1,4 +1,5 @@
 import { Kontak, Pesanan, Produk } from './types';
+import { adalahPenjualan } from './labaRugi';
 import { normalisasiHp } from './telepon';
 
 // Pelanggan yang terdaftar lebih dari sekali dengan nomor HP yang sama (nama sama saja tidak dianggap ganda)
@@ -30,7 +31,7 @@ export const INFO_KATEGORI: Record<KategoriBeli, { label: string; warna: string;
   sedang: { label: 'Sedang', warna: '#0369a1', ket: `${AMBANG_BELI.sedangPesanan}+ pesanan atau ${AMBANG_BELI.sedangGalon}+ galon dalam ${AMBANG_BELI.jendelaHari} hari` },
   jarang: { label: 'Jarang', warna: '#b45309', ket: `Membeli, tapi di bawah ambang sedang dalam ${AMBANG_BELI.jendelaHari} hari` },
   lama: { label: 'Lama tidak beli', warna: '#dc2626', ket: `Pernah membeli, tidak ada pesanan ${AMBANG_BELI.jendelaHari} hari terakhir` },
-  belum: { label: 'Belum pernah beli', warna: '#64748b', ket: 'Belum ada pesanan tercatat' },
+  belum: { label: 'Belum ada pembelian tercatat', warna: '#64748b', ket: 'Di aplikasi belum ada pembelian atas namanya. Bisa jadi kasir belum memilih namanya saat transaksi' },
 };
 
 export const URUTAN_KATEGORI: KategoriBeli[] = ['sering', 'sedang', 'jarang', 'lama', 'belum'];
@@ -65,7 +66,7 @@ export function hitungFrekuensiSemua(kontak: Kontak[], pesanan: Pesanan[], produ
   });
 
   pesanan.forEach(p => {
-    if (!p || !p.kontak_id || p.status_pesanan === 'batal') return;
+    if (!adalahPenjualan(p) || !p.kontak_id) return; // pelunasan hutang bukan pembelian
     const f = hasil.get(p.kontak_id);
     if (!f) return;
     const t = new Date(p.created_at).getTime();

@@ -838,6 +838,32 @@ button.kartu-angka { cursor: pointer; }
 .bar-servis > div { height: 100%; border-radius: 4px; }
 .tombol-tangki { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 .tombol-tangki .btn { flex: 1 1 150px; max-width: 260px; }
+.kepala-pelanggan { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.kepala-pelanggan .btn { flex-shrink: 0; }
+.daftar-pelanggan { list-style: none; margin: 0; padding: 0; }
+.daftar-pelanggan li { border-top: 1px solid var(--glass-border); min-width: 0; }
+.daftar-pelanggan button { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 60px; padding: 8px 0; border: 0; background: transparent; color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.daftar-pelanggan button:hover strong { color: var(--c-sky); }
+.daftar-pelanggan svg { flex-shrink: 0; color: var(--text-muted); }
+.daftar-pelanggan .isi { flex: 1; min-width: 0; }
+.daftar-pelanggan strong { display: block; font-size: 1rem; overflow-wrap: anywhere; }
+.daftar-pelanggan small { display: block; font-size: 0.85rem; color: var(--text-muted); }
+.daftar-pelanggan .alamat { display: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.daftar-pelanggan .tanda { margin-left: 4px; font-size: 0.75rem; font-weight: 600; color: var(--c-amber); }
+.daftar-pelanggan .hutang { flex-shrink: 0; text-align: right; font-size: 0.85rem; font-weight: 700; line-height: 1.35; color: var(--c-red); }
+@media (min-width: 1000px) {
+  .daftar-pelanggan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
+  .daftar-pelanggan .alamat { display: block; }
+}
+.nama-tombol { border: 0; padding: 0; background: transparent; color: var(--text-main); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-muted); cursor: pointer; overflow-wrap: anywhere; min-height: 28px; }
+.aksi-pelanggan { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.aksi-pelanggan .btn { flex: 1 1 100px; padding-left: 10px; padding-right: 10px; }
+.opsi-lain { border: 1px solid var(--glass-border); border-radius: 12px; padding: 0 14px; }
+.opsi-lain > summary { min-height: 52px; padding: 8px 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; color: var(--text-main); cursor: pointer; list-style: none; }
+.opsi-lain > summary::-webkit-details-marker { display: none; }
+.opsi-lain > summary::after { content: ''; flex-shrink: 0; width: 8px; height: 8px; margin: 0 4px 4px 0; border: solid var(--text-muted); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.opsi-lain[open] > summary::after { transform: rotate(-135deg); margin-bottom: -4px; }
+.opsi-lain small { display: block; font-size: 0.85rem; font-weight: 400; color: var(--text-muted); }
 .keluar-kanan { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
 
 /* Tab dashboard: rata, muat di HP tanpa digeser */

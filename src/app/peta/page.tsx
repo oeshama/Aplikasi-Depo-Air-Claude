@@ -277,7 +277,7 @@ export default function PetaPelangganPage() {
                       <strong style={{ fontSize: '0.95rem' }}>{k.nama}</strong>
                       <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>{k.alamat || 'Alamat kosong'}</div>
                     </div>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: INFO_KATEGORI[f?.kategori || 'belum'].warna, whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: INFO_KATEGORI[f?.kategori || 'belum'].warna, textAlign: 'right', maxWidth: '45%' }}>
                       {INFO_KATEGORI[f?.kategori || 'belum'].label}
                     </span>
                   </div>

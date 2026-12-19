@@ -213,7 +213,7 @@ export async function buatPdfLaporan(d: DataLaporan): Promise<{ blob: Blob; nama
     ['Pelanggan baru pertama kali membeli', d.pelanggan.baruBertransaksi],
     ['Pelanggan aktif (membeli dalam 30 hari terakhir)', d.pelanggan.aktif],
     ['Sudah lama tidak membeli', d.pelanggan.lamaTidakBeli],
-    ['Belum pernah membeli', d.pelanggan.belumPernah]
+    ['Belum ada pembelian tercatat', d.pelanggan.belumPernah]
   ]);
   if (d.produk.length) tabel(['Produk terlaris', 'Terjual', 'Nilai'], d.produk.map(p => [p.nama, angka(p.jumlah), rp(p.omzet)]));
 

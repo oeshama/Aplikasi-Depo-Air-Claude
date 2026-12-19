@@ -8,6 +8,7 @@ import {
   TipeTransaksi, MetodePembayaran, PembayaranDetail, TipeKontak, Pengeluaran, Karyawan, HutangToko, TipePihakHutang, PengaturanDepo 
 } from '@/lib/types';
 import { AppStore } from '@/lib/store';
+import { pemakaiNomor, sebutNama } from '@/lib/pelanggan';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import ReceiptModal from '@/components/ReceiptModal';
 import { cetakStrukPenjualan } from '@/lib/cetak';
@@ -107,7 +108,10 @@ export default function KasirPage() {
   const [newLimitHutang, setNewLimitHutang] = useState<number>(0);
   const [newZonaId, setNewZonaId] = useState<string>('');
 
-  const handleSaveNewKontak = (e: React.FormEvent) => {
+  // Nomor yang sudah dipakai pelanggan lain diberi tahu, supaya tidak terdaftar dua kali
+  const pemakaiNomorBaru = showAddKontakModal ? pemakaiNomor(AppStore.getKontak(), newNoHp) : [];
+
+  const handleSaveNewKontak = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newNama.trim()) {
       alert('Nama pelanggan / toko tidak boleh kosong!');
@@ -117,6 +121,8 @@ export default function KasirPage() {
       alert('Pilih zona ongkir pelanggan dulu.');
       return;
     }
+
+    if (pemakaiNomorBaru.length > 0 && !(await konfirmasi({ judul: `Nomor ini sudah dipakai ${sebutNama(pemakaiNomorBaru)}`, isi: 'Kalau orangnya sama, tekan Kembali lalu pilih namanya.\nKalau memang satu nomor dipakai bersama, misalnya sekeluarga, boleh disimpan.', tombol: 'Tetap simpan' }))) return;
 
     const newKontak: Kontak = {
       id: `kt-${Date.now()}`,
@@ -2074,6 +2080,14 @@ export default function KasirPage() {
                   onChange={(e) => setNewNoHp(e.target.value)} 
                   placeholder="08..." 
                 />
+                {pemakaiNomorBaru.length > 0 && (
+                  <div role="status" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px', fontSize: '0.85rem', color: 'var(--c-amber)' }}>
+                    Nomor ini sudah dipakai {sebutNama(pemakaiNomorBaru)}.
+                    {pemakaiNomorBaru.map(k => (
+                      <button key={k.id} type="button" className="btn btn-secondary btn-sm" onClick={() => { setShowAddKontakModal(false); setNewNama(''); setNewNoHp(''); handleSelectCustomer(k.id); }}>Pakai {k.nama}</button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
