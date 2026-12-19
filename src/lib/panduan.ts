@@ -151,19 +151,23 @@ export const TOPIK: Topik[] = [
     ringkas: 'Memilih pelanggan, mendaftarkan yang baru, dan memilih Tukar, Isi, Titip, atau Pinjam Galon.',
     buka: { href: '/kasir', label: 'Buka POS Kasir' },
     langkah: [
-      'Di lembar Pembayaran, tekan "Ubah" pada baris "Pelanggan dan jenis transaksi".',
-      'Pilih nama di "Pelanggan / Reseller", atau tekan "Pelanggan baru" untuk mendaftarkan. Batas hutang pelanggan baru otomatis Rp 0 (tidak boleh berhutang).',
-      'Pilih "Jenis transaksi": Tukar Galon (galon kosong ditukar galon isi), Isi Langsung (mengisi ulang galon pelanggan), Titip Galon (galon dititipkan untuk diisi), atau Pinjam Galon (meminjam galon milik depo).',
+      'Di lembar Pembayaran, tekan baris "Pelanggan", lalu ketik nama, nomor HP, atau alamatnya. Yang baru-baru ini membeli tampil di atas.',
+      'Kalau belum terdaftar, tekan "Pelanggan baru" di bawah daftar. Batas hutang pelanggan baru otomatis Rp 0 (tidak boleh berhutang).',
+      'Tekan "Ubah" pada baris "Jenis transaksi dan kirim antar" untuk memilih: Tukar Galon (galon kosong ditukar galon isi), Isi Langsung (mengisi ulang galon pelanggan), Titip Galon (galon dititipkan untuk diisi), atau Pinjam Galon (meminjam galon milik depo).',
       'Pinjam Galon dan kirim antar hanya bisa untuk pelanggan terdaftar karena perlu tahu siapa dan di mana.',
     ],
-    tips: ['Kalau pelanggan masih punya hutang, tampil kotak merah dengan tombol "Bayar utang".'],
+    tips: [
+      'Selalu pilih nama kalau pembelinya pelanggan terdaftar, termasuk yang datang langsung. Kalau memakai "Pelanggan Umum", pembeliannya tidak tercatat atas namanya.',
+      'Setelah satu transaksi selesai, nama pelanggan, jenis transaksi, antaran, dan cara bayar kembali ke awal. Pilih lagi untuk pembeli berikutnya.',
+      'Kalau pelanggan masih punya hutang, tampil kotak merah dengan tombol "Bayar utang".',
+    ],
   },
   {
     id: 'antar', kelompok: 'Kasir: transaksi harian', judul: 'Pesanan diantar ke rumah', peran: KASIR,
     ringkas: 'Mencatat pesanan antar, ongkir, dan menandai sudah terkirim.',
     buka: { href: '/kasir', label: 'Buka POS Kasir' },
     langkah: [
-      'Di lembar Pembayaran buka "Ubah", pilih pelanggan terdaftar, lalu centang "Kirim antar ke rumah".',
+      'Di lembar Pembayaran tekan baris "Pelanggan" dan pilih namanya. Lalu tekan "Ubah" pada baris "Jenis transaksi dan kirim antar" dan centang "Kirim antar ke rumah".',
       'Pilih "Zona ongkir tujuan". Kalau data pelanggan sudah punya zona, otomatis terisi. Tombol "Simpan zona ini ke data pelanggan" menyimpannya untuk berikutnya.',
       'Pilih "Pengantar" yang akan mengantar. Kalau pelanggan itu pernah diantar seorang pengantar, namanya otomatis terisi (pengantar terakhir), dan bisa diganti. Pilihan "Belum ditugaskan" membuat semua pengantar melihat pesanan itu.',
       'Ongkir dihitung per unit galon sesuai zona, lalu ditambahkan ke total.',

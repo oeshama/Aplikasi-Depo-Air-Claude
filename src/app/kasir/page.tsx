@@ -2,13 +2,14 @@
 
 import { konfirmasi, mintaTeks } from '@/lib/dialog';
 import { labelStatus } from '@/lib/label';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { 
   Produk, Kontak, ZoneOngkir, Pesanan, PesananItem, 
   TipeTransaksi, MetodePembayaran, PembayaranDetail, TipeKontak, Pengeluaran, Karyawan, HutangToko, TipePihakHutang, PengaturanDepo 
 } from '@/lib/types';
 import { AppStore } from '@/lib/store';
 import { pemakaiNomor, sebutNama } from '@/lib/pelanggan';
+import PilihPelangganSheet from '@/components/PilihPelangganSheet';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import ReceiptModal from '@/components/ReceiptModal';
 import { cetakStrukPenjualan } from '@/lib/cetak';
@@ -26,7 +27,8 @@ import {
   ShoppingCart, Plus, Minus, User, Truck, Receipt,
   CreditCard, DollarSign, QrCode, Building, Clock, AlertTriangle, Check,
   BellOff, Volume2, Package, UserPlus, X, TrendingDown, FileText, Banknote, UserCheck, BookOpen,
-  Bell, MoreHorizontal, ChevronDown, ChevronUp, HandCoins, XCircle, type LucideIcon
+  Bell, MoreHorizontal, ChevronDown, ChevronUp, HandCoins, XCircle, type LucideIcon,
+  Search
 } from 'lucide-react';
 
 const TIPE_LABEL: Record<TipeTransaksi, string> = {
@@ -707,15 +709,23 @@ export default function KasirPage() {
   const selectedKontak = kontakList.find(k => k.id === selectedKontakId) || kontakList[0];
   const selectedZona = zonaList.find(z => z.id === selectedZonaId) || zonaList[0];
 
+  // Lembar cari pelanggan: untuk transaksi, atau untuk pembayaran hutang
+  const [pilihPelanggan, setPilihPelanggan] = useState<'transaksi' | 'hutang' | null>(null);
+  const tutupPilihPelanggan = useCallback(() => setPilihPelanggan(null), []);
+  const daftarkanBaru = (ketikan: string) => {
+    setPilihPelanggan(null);
+    // Yang sudah diketik di pencarian tidak perlu diketik lagi
+    const nomor = /^[\d\s+().-]{5,}$/.test(ketikan);
+    setNewNama(nomor ? '' : ketikan);
+    setNewNoHp(nomor ? ketikan : '');
+    setShowAddKontakModal(true);
+  };
+
   const handleSelectCustomer = (id: string) => {
     setSelectedKontakId(id);
     // Pelanggan punya zona langganan: ongkir antar terisi otomatis
     const zonaPelanggan = kontakList.find(k => k.id === id)?.zona_id;
     if (zonaPelanggan && zonaList.some(z => z.id === zonaPelanggan)) setSelectedZonaId(zonaPelanggan);
-    if (isDelivery && (id === 'kt-1' || id === 'walk-in')) {
-      alert('Kirim antar harus memakai nama dan alamat pelanggan.\n\nPilih pelanggan, atau daftarkan pelanggan baru dulu.');
-      setShowAddKontakModal(true);
-    }
     const target = kontakList.find(k => k.id === id);
     if (target && (target.hutang_saat_ini || 0) > 0) {
       setNotifKontak(target);
@@ -806,6 +816,13 @@ export default function KasirPage() {
     setCart({});
     setJumlahBayarTunai(0);
     setCatatan('');
+    // Pembeli berikutnya mulai dari awal, supaya tidak tercatat atas nama, hutang, atau antaran pembeli sebelumnya
+    setSelectedKontakId('kt-1');
+    setTipeTransaksi('tukar_galon');
+    setIsDelivery(false);
+    setPilihPengantar(null);
+    setMetodePembayaran('tunai');
+    if (zonaList[0]) setSelectedZonaId(zonaList[0].id);
   };
 
   // Calculations
@@ -867,7 +884,7 @@ export default function KasirPage() {
     if (isDelivery) {
       if (!selectedKontak || selectedKontak.id === 'kt-1' || selectedKontakId === 'kt-1') {
         alert('Kirim antar harus memakai nama dan alamat pelanggan.\n\nPilih pelanggan, atau daftarkan pelanggan baru dulu, supaya pengantar tahu tujuannya.');
-        setShowAddKontakModal(true);
+        setPilihPelanggan('transaksi');
         return;
       }
     }
@@ -875,7 +892,7 @@ export default function KasirPage() {
     if (tipeTransaksi === 'pinjam_galon') {
       if (!selectedKontak || selectedKontak.id === 'kt-1' || selectedKontakId === 'kt-1') {
         alert('Transaksi Pinjam Galon Memerlukan Data Pelanggan Terdaftar!\n\nWalk-in Pelanggan Biasa tidak dapat meminjam galon depo. Harap mendaftarkan atau memilih Pelanggan Baru terlebih dahulu agar jelas siapa yang meminjam galon!');
-        setShowAddKontakModal(true);
+        setPilihPelanggan('transaksi');
         return;
       }
     }
@@ -1397,7 +1414,41 @@ export default function KasirPage() {
               ))}
             </div>
 
-            {/* Pelanggan dan jenis transaksi: ringkas dulu, dibuka hanya jika perlu diubah */}
+            {/* Pelanggan: satu ketukan untuk mencari dan mengganti */}
+            <div style={{ marginTop: '14px' }}>
+              <button type="button" className="baris-pelanggan" aria-haspopup="dialog" onClick={() => setPilihPelanggan('transaksi')}>
+                <span>
+                  <small>Pelanggan</small>
+                  <strong>{selectedKontak?.nama || 'Pelanggan Umum'}</strong>
+                </span>
+                <span className="cari"><Search size={18} aria-hidden="true" /> {selectedKontak && selectedKontak.id !== 'kt-1' ? 'Ganti' : 'Cari'}</span>
+              </button>
+                {(selectedKontak?.hutang_saat_ini || 0) > 0 && (
+                  <div style={{
+                    marginTop: '8px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)',
+                    borderRadius: '10px', padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px'
+                  }}>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      <AlertTriangle size={16} aria-hidden="true" />
+                      Utang: <strong style={{ color: 'var(--text-strong)' }}>{AppStore.formatRupiah(selectedKontak.hutang_saat_ini || 0)}</strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => { setShowCheckout(false); openBayarHutangModal(selectedKontak.id); }}
+                      className="btn btn-sm btn-warning"
+                    >
+                      Bayar utang
+                    </button>
+                  </div>
+                )}
+                {(isDelivery || tipeTransaksi === 'pinjam_galon') && selectedKontak?.id === 'kt-1' && (
+                  <p role="alert" style={{ marginTop: '8px', fontSize: '0.85rem', color: 'var(--c-amber)' }}>
+                    Transaksi ini butuh pelanggan terdaftar. Pilih pelanggan atau tambah pelanggan baru.
+                  </p>
+                )}
+            </div>
+
+            {/* Jenis transaksi: ringkas dulu, dibuka hanya jika perlu diubah */}
             <div style={{ marginTop: '14px', background: 'var(--inset-60)', border: '1px solid var(--glass-border)', borderRadius: '12px' }}>
               <button
                 type="button"
@@ -1409,9 +1460,9 @@ export default function KasirPage() {
                 }}
               >
                 <span>
-                  <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Pelanggan dan jenis transaksi</span>
+                  <span style={{ display: 'block', fontSize: '0.75rem', color: 'var(--text-muted)' }}>Jenis transaksi dan kirim antar</span>
                   <span style={{ fontWeight: 600 }}>
-                    {selectedKontak?.nama || 'Walk-in'} - {TIPE_LABEL[tipeTransaksi]} - {isDelivery ? 'Diantar' : 'Ambil di depo'}
+                    {TIPE_LABEL[tipeTransaksi]} - {isDelivery ? 'Diantar' : 'Ambil di depo'}
                   </span>
                 </span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: '4px', color: 'var(--c-sky)', fontWeight: 700, fontSize: '0.85rem', flexShrink: 0 }}>
@@ -1421,50 +1472,6 @@ export default function KasirPage() {
 
               {showOpsi && (
                 <div style={{ padding: '0 14px 14px', display: 'flex', flexDirection: 'column', gap: '14px' }}>
-                  <div className="form-group" style={{ marginBottom: 0 }}>
-                    <label className="form-label" htmlFor="pilih-pelanggan">Pelanggan / Reseller</label>
-                    <select
-                      id="pilih-pelanggan"
-                      value={selectedKontakId}
-                      onChange={(e) => handleSelectCustomer(e.target.value)}
-                      className="form-select"
-                    >
-                      {kontakList.map(k => (
-                        <option key={k.id} value={k.id}>
-                          {k.nama} ({k.tipe.toUpperCase()}) {k.hutang_saat_ini ? `- Hutang: ${AppStore.formatRupiah(k.hutang_saat_ini)}` : ''}
-                        </option>
-                      ))}
-                    </select>
-                    <button type="button" onClick={() => setShowAddKontakModal(true)} className="btn btn-secondary btn-sm" style={{ alignSelf: 'flex-start', marginTop: '6px' }}>
-                      <UserPlus size={16} aria-hidden="true" /> Pelanggan baru
-                    </button>
-
-                    {(selectedKontak?.hutang_saat_ini || 0) > 0 && (
-                      <div style={{
-                        marginTop: '8px', background: 'rgba(239, 68, 68, 0.15)', border: '1px solid rgba(239, 68, 68, 0.4)',
-                        borderRadius: '10px', padding: '10px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px'
-                      }}>
-                        <span style={{ fontSize: '0.85rem', color: 'var(--c-red-soft)', display: 'flex', alignItems: 'center', gap: '6px' }}>
-                          <AlertTriangle size={16} aria-hidden="true" />
-                          Utang: <strong style={{ color: 'var(--text-strong)' }}>{AppStore.formatRupiah(selectedKontak.hutang_saat_ini || 0)}</strong>
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => { setShowCheckout(false); openBayarHutangModal(selectedKontak.id); }}
-                          className="btn btn-sm btn-warning"
-                        >
-                          Bayar utang
-                        </button>
-                      </div>
-                    )}
-
-                    {(isDelivery || tipeTransaksi === 'pinjam_galon') && selectedKontak?.id === 'kt-1' && (
-                      <p role="alert" style={{ marginTop: '8px', fontSize: '0.85rem', color: 'var(--c-amber)' }}>
-                        Transaksi ini butuh pelanggan terdaftar. Pilih pelanggan atau tambah pelanggan baru.
-                      </p>
-                    )}
-                  </div>
-
                   <div>
                     <div className="form-label" id="label-jenis" style={{ marginBottom: '6px' }}>Jenis transaksi</div>
                     <div className="seg-grid" role="radiogroup" aria-labelledby="label-jenis">
@@ -1479,7 +1486,7 @@ export default function KasirPage() {
                             setTipeTransaksi(t);
                             if (t === 'pinjam_galon' && (selectedKontakId === 'kt-1' || selectedKontak?.id === 'kt-1')) {
                               alert('Pinjam Galon butuh identitas pelanggan terdaftar. Walk-in tidak bisa meminjam galon. Pilih pelanggan atau buat pelanggan baru.');
-                              setShowAddKontakModal(true);
+                              setPilihPelanggan('transaksi');
                             }
                           }}
                         >
@@ -1500,7 +1507,7 @@ export default function KasirPage() {
                           if (checked && selectedKontak?.zona_id && zonaList.some(z => z.id === selectedKontak.zona_id)) setSelectedZonaId(selectedKontak.zona_id);
                           if (checked && (selectedKontakId === 'kt-1' || selectedKontak?.id === 'kt-1')) {
                             alert('Kirim antar butuh nama dan alamat pelanggan. Walk-in tidak punya alamat. Pilih atau daftarkan pelanggan dulu.');
-                            setShowAddKontakModal(true);
+                            setPilihPelanggan('transaksi');
                           }
                         }}
                         style={{ width: '22px', height: '22px', accentColor: '#0369a1' }}
@@ -1833,18 +1840,13 @@ export default function KasirPage() {
             <form onSubmit={handleProcessBayarHutang} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               {/* Select Customer */}
               <div className="form-group">
-                <label className="form-label">Pilih Pelanggan / Reseller</label>
-                <select 
-                  value={selectedHutangKontakId} 
-                  onChange={(e) => handleSelectHutangKontakChange(e.target.value)}
-                  className="form-select"
-                >
-                  {kontakList.map(k => (
-                    <option key={k.id} value={k.id}>
-                      {k.nama} ({k.tipe.toUpperCase()}) { (k.hutang_saat_ini || 0) > 0 ? `Utang: ${AppStore.formatRupiah(k.hutang_saat_ini || 0)}` : 'Lunas (0)' }
-                    </option>
-                  ))}
-                </select>
+                <button type="button" className="baris-pelanggan" aria-haspopup="dialog" onClick={() => setPilihPelanggan('hutang')}>
+                  <span>
+                    <small>Pelanggan yang membayar</small>
+                    <strong>{kontakList.find(k => k.id === selectedHutangKontakId)?.nama || 'Belum dipilih'}</strong>
+                  </span>
+                  <span className="cari"><Search size={18} aria-hidden="true" /> Cari</span>
+                </button>
               </div>
 
               {/* Debt Info Badge */}
@@ -2126,6 +2128,22 @@ export default function KasirPage() {
             </form>
           </div>
         </div>
+      )}
+
+      {pilihPelanggan && (
+        <PilihPelangganSheet
+          judul={pilihPelanggan === 'hutang' ? 'Siapa yang membayar hutang?' : 'Pilih pelanggan'}
+          kontakList={kontakList}
+          pesananList={pilihPelanggan === 'hutang' ? undefined : pesananList}
+          terpilihId={pilihPelanggan === 'hutang' ? selectedHutangKontakId : selectedKontak?.id || 'kt-1'}
+          hanyaBerhutang={pilihPelanggan === 'hutang'}
+          onPilih={(id) => {
+            setPilihPelanggan(null);
+            if (pilihPelanggan === 'hutang') handleSelectHutangKontakChange(id); else handleSelectCustomer(id);
+          }}
+          onBaru={pilihPelanggan === 'hutang' ? undefined : daftarkanBaru}
+          onClose={tutupPilihPelanggan}
+        />
       )}
 
       {/* Popup Modal Form Entry Pengeluaran Kasir / Lain-Lain */}

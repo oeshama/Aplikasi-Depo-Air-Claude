@@ -855,6 +855,17 @@ button.kartu-angka { cursor: pointer; }
   .daftar-pelanggan { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 36px; }
   .daftar-pelanggan .alamat { display: block; }
 }
+.baris-pelanggan { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; padding: 10px 14px; border: 1px solid var(--input-border); border-radius: 12px; background: var(--w-5); color: var(--text-main); font: inherit; text-align: left; cursor: pointer; }
+.baris-pelanggan > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.baris-pelanggan small { display: block; font-size: 0.75rem; color: var(--text-muted); }
+.baris-pelanggan strong { font-size: 1rem; }
+.baris-pelanggan .cari { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; font-size: 0.95rem; font-weight: 700; color: var(--c-sky); }
+/* Tinggi tetap: kotak cari tidak berpindah tempat saat hasilnya berkurang */
+.lembar-pilih { display: flex; flex-direction: column; height: 92vh; height: 92dvh; overflow: hidden; }
+.lembar-pilih .isi-pilih { flex: 1; min-height: 0; overflow-y: auto; margin: 8px -12px 0 0; padding-right: 12px; }
+.lembar-pilih .isi-pilih h3 { margin: 14px 0 4px; }
+.lembar-pilih .daftar-pelanggan { display: block; }
+.lembar-pilih .daftar-pelanggan li:first-child { border-top: 0; }
 .nama-tombol { border: 0; padding: 0; background: transparent; color: var(--text-main); font: inherit; font-weight: 700; text-align: left; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--text-muted); cursor: pointer; overflow-wrap: anywhere; min-height: 28px; }
 .aksi-pelanggan { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .aksi-pelanggan .btn { flex: 1 1 100px; padding-left: 10px; padding-right: 10px; }
