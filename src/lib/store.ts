@@ -2151,7 +2151,7 @@ export class AppStore {
       kasir_id: user.id, kasir_nama: user.nama, catatan: i.catatan?.trim() || undefined,
       nama_vendor_pengirim: i.air ? i.air.vendor.trim() : undefined,
       volume_air_masuk_liter: i.air ? Number(i.air.volume) : undefined,
-      meteran_delta_liter: i.air ? Number(i.air.volume) : undefined,
+      meteran_delta_liter: i.air ? 0 : undefined,
       harga_perolehan_air: i.air ? Number(i.air.harga) : undefined,
       tips_sopir_pengirim: i.air ? Number(i.air.tips) : undefined
     };
@@ -2160,8 +2160,7 @@ export class AppStore {
       const peng = this.getPengaturan();
       this.savePengaturan({
         ...peng,
-        stok_air_baku_saat_ini: (peng.stok_air_baku_saat_ini || 0) + Number(i.air.volume),
-        meteran_air_awal_liter: (peng.meteran_air_awal_liter ?? 0) + Number(i.air.volume)
+        stok_air_baku_saat_ini: (peng.stok_air_baku_saat_ini || 0) + Number(i.air.volume)
       });
       window.dispatchEvent(new Event('depo_pengaturan_updated'));
     }
@@ -2332,53 +2331,70 @@ export class AppStore {
     return target;
   }
 
-  static adjustMeterAndStokByOwner(stokAir: number, meterAir: number): { pengaturan: PengaturanDepo; shiftList: ShiftKasir[] } {
+  // Koreksi isi tangki oleh owner. Angka meteran dari kasir tidak disentuh, supaya selisih airnya tetap terlihat.
+  static koreksiStokAir(liter: number) {
+    this.savePengaturan({ ...this.getPengaturan(), stok_air_baku_saat_ini: liter });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
+  }
+
+  // Memperbaiki angka meteran yang salah ketik. Angka asli dari kasir disimpan sekali dan tidak pernah tertimpa.
+  static koreksiMeterShift(shiftId: string, awal: number, akhir?: number) {
+    const list = this.getShiftList();
+    const s = list.find(x => x.id === shiftId);
+    if (!s) return;
+    if (!s.meter_sebelum_koreksi) {
+      s.meter_sebelum_koreksi = { awal: s.meter_awal, akhir: s.meter_akhir, oleh: this.getCurrentUser().nama, waktu: new Date().toISOString() };
+    }
+    s.meter_awal = awal;
+    if (s.status === 'tutup' && akhir !== undefined) {
+      s.meter_akhir = akhir;
+      s.total_pemakaian_air_liter = Math.max(0, akhir - awal);
+    }
+    this.saveShiftList(list);
+    // Angka akhir shift terbaru menjadi angka awal yang disarankan untuk shift berikutnya
+    if (akhir !== undefined && list[0]?.id === shiftId) {
+      this.savePengaturan({ ...this.getPengaturan(), meteran_air_awal_liter: akhir });
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
+    }
+  }
+
+  // Komponen mesin sudah diganti atau dicuci: hitungan mulai lagi dari total air terjual saat ini
+  static catatServis(kompId: string, literSekarang: number, pakaiCadangan: boolean) {
     const p = this.getPengaturan();
-    p.stok_air_baku_saat_ini = stokAir;
-    p.meteran_air_awal_liter = meterAir;
-    this.savePengaturan(p);
+    const oleh = this.getCurrentUser().nama;
+    this.savePengaturan({
+      ...p,
+      komponen_servis_list: (p.komponen_servis_list || []).map(k => {
+        if (k.id !== kompId) return k;
+        const cadangan = k.stok_komponen ?? 0;
+        const dipakai = pakaiCadangan && cadangan > 0;
+        const catatan = {
+          waktu: new Date().toISOString(), oleh, terpakai: Math.max(0, literSekarang - (k.liter_terakhir_ganti || 0)),
+          liter: literSekarang, liter_sebelum: k.liter_terakhir_ganti || 0, pakai_cadangan: dipakai
+        };
+        return {
+          ...k, liter_terakhir_ganti: literSekarang, stok_komponen: dipakai ? cadangan - 1 : k.stok_komponen,
+          riwayat_servis: [catatan, ...(k.riwayat_servis || [])].slice(0, 20)
+        };
+      })
+    });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
+  }
 
-    const shiftList = this.getShiftList();
-    const activeShift = shiftList.find(s => s.status === 'buka');
-    const closedShifts = shiftList.filter(s => s.status === 'tutup' && s.meter_akhir !== undefined);
-    const latestClosedShift = closedShifts.length > 0 ? closedShifts[0] : null;
-
-    const targetShift = activeShift || latestClosedShift;
-
-    if (targetShift) {
-      const idx = shiftList.findIndex(s => s.id === targetShift.id);
-      if (idx !== -1) {
-        if (targetShift.status === 'tutup') {
-          shiftList[idx].meter_akhir = meterAir;
-          shiftList[idx].total_pemakaian_air_liter = Math.max(0, meterAir - (shiftList[idx].meter_awal || 0));
-        } else {
-          const pesananList = this.getPesanan();
-          const shiftBukaTime = new Date(targetShift.waktu_buka).getTime();
-          const pesananShift = pesananList.filter(pes => pes && pes.created_at && new Date(pes.created_at).getTime() >= shiftBukaTime);
-          const produkList = this.getProduk();
-          const totalLiterShift = pesananShift.reduce((acc, pes) => {
-            if (!pes || !pes.items || !Array.isArray(pes.items)) return acc;
-            const orderLiter = pes.items.reduce((sum, item) => {
-              if (!item) return sum;
-              const prod = (produkList || []).find(pr => pr && pr.id === item.produk_id);
-              const nama = item.nama_produk || '';
-              const vol = prod ? (prod.volume_liter || 19) : nama.includes('19L') ? 19 : nama.includes('15L') ? 15 : 10;
-              return sum + (vol * (item.jumlah || 0));
-            }, 0);
-            return acc + orderLiter;
-          }, 0);
-
-          shiftList[idx].meter_awal = Math.max(0, meterAir - totalLiterShift);
-        }
-        this.saveShiftList(shiftList);
-      }
-    }
-
-    if (typeof window !== 'undefined') {
-      window.dispatchEvent(new Event('depo_pengaturan_updated'));
-    }
-
-    return { pengaturan: p, shiftList };
+  static batalkanServisTerakhir(kompId: string) {
+    const p = this.getPengaturan();
+    this.savePengaturan({
+      ...p,
+      komponen_servis_list: (p.komponen_servis_list || []).map(k => {
+        const [c, ...sisanya] = k.riwayat_servis || [];
+        if (k.id !== kompId || !c || c.liter !== k.liter_terakhir_ganti) return k;
+        return {
+          ...k, liter_terakhir_ganti: c.liter_sebelum, stok_komponen: c.pakai_cadangan ? (k.stok_komponen ?? 0) + 1 : k.stok_komponen,
+          riwayat_servis: sisanya
+        };
+      })
+    });
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('depo_pengaturan_updated'));
   }
 
   // Membersihkan semua data uji/transaksi tetapi menyimpan data induk:

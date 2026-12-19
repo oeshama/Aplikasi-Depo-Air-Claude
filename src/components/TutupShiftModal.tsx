@@ -383,7 +383,7 @@ export default function TutupShiftModal({ isOpen, shiftAktif, onClose, onShiftCl
               <input 
                 type="number" 
                 className="form-input" 
-                value={meterAkhir} 
+                step="any" value={meterAkhir} 
                 onChange={(e) => setMeterAkhir(e.target.value === '' ? '' : Number(e.target.value))}
                 placeholder={`Minimal ${(shiftAktif.meter_awal || 0)} Liter`}
                 required 

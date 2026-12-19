@@ -17,13 +17,14 @@ import PilihPeriode from '@/components/PilihPeriode';
 import GrafikOmzet from '@/components/GrafikOmzet';
 import KasPengeluaran from '@/components/KasPengeluaran';
 import StafKasbon from '@/components/StafKasbon';
+import MesinServis from '@/components/MesinServis';
+import { hanyaDicuci, keadaanServis, literTerjualSemua } from '@/lib/mesin';
 import { ambilFotoMeter } from '@/lib/sync';
 import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
 import {
-  LayoutDashboard, AlertTriangle, Droplets, ArrowUpRight, Clock, Truck, CheckCircle, RotateCcw,
-  Target, AlertCircle, ArrowDownRight, BellOff, Volume2, Check, X, Search,
-  History as HistoryIcon
+  LayoutDashboard, AlertTriangle, ArrowUpRight, Clock, Truck, CheckCircle, Target, AlertCircle,
+  ArrowDownRight, BellOff, Volume2, Check, X, Search, History as HistoryIcon
 } from 'lucide-react';
 
 const JENIS_TARGET: { id: JenisTarget; label: string; satuan: string }[] = [
@@ -72,18 +73,12 @@ export default function OwnerDashboardPage() {
   const [nowTick, setNowTick] = useState<number>(Date.now());
   const [isWaterAlarmMuted, setIsWaterAlarmMuted] = useState<boolean>(false);
   const [waterAlarmSnoozedUntil, setWaterAlarmSnoozedUntil] = useState<number>(0);
-  const [showMeteran, setShowMeteran] = useState<boolean>(false);
 
   // Pagination State for Tables
   const [riwayatPage, setRiwayatPage] = useState<number>(1);
   const [riwayatSearch, setRiwayatSearch] = useState<string>('');
   const [riwayatStatus, setRiwayatStatus] = useState<'semua' | 'belum' | 'terkirim' | 'batal'>('semua');
   const ITEMS_PER_PAGE_TRANSACTIONS = 10;
-
-  // Owner Water Meter & Stock Adjust Modal State
-  const [showOwnerMeterAdjustModal, setShowOwnerMeterAdjustModal] = useState<boolean>(false);
-  const [newStokAirInput, setNewStokAirInput] = useState<number>(5000);
-  const [newMeterAirInput, setNewMeterAirInput] = useState<number>(10000);
 
   // Modal Edit Target Penjualan State (kunci "jenis_periode", mis. omzet_harian)
   const [showEditTargetModal, setShowEditTargetModal] = useState<boolean>(false);
@@ -438,6 +433,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   // Rentang tanggal periode terpilih (null = semua waktu). Semua angka di halaman ini memakai rentang yang sama.
   const rentang = rentangPeriode(periode, kustomDari, kustomSampai);
   const namaPeriode = labelPeriode(periode, rentang);
+  const tanpaPeriode = activeTab === 'karyawan_piutang' || activeTab === 'pemeliharaan';
   const pembanding = rentangPembanding(periode, rentang);
 
   const filteredPesanan = (pesananList || []).filter(p => p && dalamRentang(p.created_at, rentang));
@@ -474,7 +470,9 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   const totalPiutangPelanggan = (pesananList || []).length === 0 ? 0 : (kontakList || []).reduce((acc, k) => acc + (k?.hutang_saat_ini || 0), 0);
   const pelangganBerhutang = (pesananList || []).length === 0 ? [] : (kontakList || []).filter(k => k && (k.hutang_saat_ini || 0) > 0)
     .sort((a, b) => (b.hutang_saat_ini || 0) - (a.hutang_saat_ini || 0));
-  useEffect(() => { aturJumlahTab(delayedPending.length); }, [delayedPending.length]);
+  // Komponen mesin yang sudah atau hampir waktunya diservis (yang pengingatnya aktif)
+  const perluServis = keadaanServis(pengaturan.komponen_servis_list, literTerjualSemua(pesananList, produkList)).filter(k => k.komp.aktif && k.status !== 'aman');
+  useEffect(() => { aturJumlahTab(delayedPending.length, perluServis.length); }, [delayedPending.length, perluServis.length]);
 
   // Total Galon & Volume Air Terjual
   const totalGalonTerjual = filteredPesanan.filter(adalahPenjualan).reduce((acc, p) => {
@@ -496,50 +494,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     }, 0);
     return acc + orderLiter;
   }, 0);
-
-  // Meteran Air Depo Calculations (Hitung Otomatis POS vs Entry Kasir & Selisih)
-  const activeShift = (shiftList || []).find(s => s.status === 'buka');
-  const closedShifts = (shiftList || []).filter(s => s.status === 'tutup' && s.meter_akhir !== undefined);
-  const latestClosedShift = closedShifts.length > 0 ? closedShifts[0] : null;
-
-  const targetShift = activeShift || latestClosedShift;
-
-  let meterAwalBasis = pengaturan.meteran_air_awal_liter ?? 0;
-  let totalLiterShift = 0;
-  let meterDepoEntryKasir: number | null = null;
-
-  if (targetShift) {
-    meterAwalBasis = targetShift.meter_awal || 0;
-    const shiftBukaTime = new Date(targetShift.waktu_buka).getTime();
-    const shiftTutupTime = targetShift.waktu_tutup ? new Date(targetShift.waktu_tutup).getTime() : Date.now() + 86400000;
-
-    const pesananShift = pesananList.filter(p => {
-      if (!p || !p.created_at) return false;
-      const t = new Date(p.created_at).getTime();
-      return t >= shiftBukaTime && t <= shiftTutupTime;
-    });
-
-    totalLiterShift = pesananShift.reduce((acc, p) => {
-      if (!p || !p.items || !Array.isArray(p.items) || !adalahPenjualan(p)) return acc;
-      const orderLiter = p.items.reduce((sum, item) => {
-        if (!item) return sum;
-        const prod = (produkList || []).find(pr => pr && pr.id === item.produk_id);
-        const nama = item.nama_produk || '';
-        const vol = prod ? (prod.volume_liter || 19) : nama.includes('19L') ? 19 : nama.includes('15L') ? 15 : 10;
-        return sum + (vol * (item.jumlah || 0));
-      }, 0);
-      return acc + orderLiter;
-    }, 0);
-
-    if (targetShift.status === 'tutup') {
-      meterDepoEntryKasir = targetShift.meter_akhir ?? null;
-    }
-  }
-
-  const meterDepoHitungOtomatis = meterAwalBasis + totalLiterShift;
-  const hasMeterEntryKasir = meterDepoEntryKasir !== null && meterDepoEntryKasir !== undefined;
-  const selisihMeterAirDepo = hasMeterEntryKasir ? (meterDepoEntryKasir! - meterDepoHitungOtomatis) : 0;
-
 
   // Target penjualan periode terpilih (semua waktu tidak punya target; tanggal pilihan = target harian x jumlah hari)
   const acuanTarget = dasarTarget(periode, rentang);
@@ -632,10 +586,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
     return items.map(item => `${item.nama_produk} (x${item.jumlah})`).join(', ');
   };
 
-  // Pemakaian komponen mesin dihitung dari SEMUA air yang pernah terjual (bukan hanya periode yang dipilih),
-  // karena angka "terakhir ganti" juga angka kumulatif.
-  const literSejakAwal = (pesananList || []).filter(penjualanTerealisasi).reduce((a, p) => a + literPesanan(p, produkList), 0);
-
   // Gambar foto meter tidak disimpan lama di HP; diambil dari server saat dilihat
   const lihatFoto = async (id: string, isi: { judul: string; gambar: string; info: string }) => {
     let gambar = isi.gambar;
@@ -647,23 +597,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   };
 
   // Reset/Reset Counter Komponen Terakhir Ganti
-  const handleResetKomponenServis = (kompId: string) => {
-    const updatedList = (pengaturan.komponen_servis_list || []).map(k => 
-      k.id === kompId ? { ...k, liter_terakhir_ganti: literSejakAwal } : k
-    );
-    const updatedPengaturan = { ...pengaturan, komponen_servis_list: updatedList };
-    AppStore.savePengaturan(updatedPengaturan);
-    setPengaturan(updatedPengaturan);
-    alert('Komponen berhasil ditandai sudah diganti/diservis! Counter liter telah di-reset.');
-  };
-
-  // Evaluate Alerts
-  const minStokAirBaku = pengaturan.min_stok_air_baku_liter ?? 2000;
-  const stokAirBakuSaatIni = pengaturan.stok_air_baku_saat_ini ?? 0;
-  const isAirBakuMenipis = (pengaturan.notifikasi_air_baku_aktif !== false) && (stokAirBakuSaatIni <= minStokAirBaku);
-
-  const activeKomponenList = (pengaturan.komponen_servis_list || []).filter(k => k.aktif);
-
   // Pagination Calculations
   const grupStatus = (p: Pesanan): 'belum' | 'terkirim' | 'batal' =>
     p.status_pesanan === 'batal' ? 'batal'
@@ -764,10 +697,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
             <LayoutDashboard size={26} color="#38bdf8" aria-hidden="true" /> {currentUser?.role === 'admin' ? 'Dashboard Admin' : 'Dashboard Owner'}
           </h1>
-          <p role="status" style={{ margin: '2px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{activeTab === 'karyawan_piutang' ? 'Keadaan sampai sekarang' : teksTanggalPeriode(rentang)}</p>
+          <p role="status" style={{ margin: '2px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{tanpaPeriode ? 'Keadaan sampai sekarang' : teksTanggalPeriode(rentang)}</p>
         </div>
-        {/* Tab Staf berisi keadaan sekarang, tidak ikut periode */}
-        {activeTab !== 'karyawan_piutang' && <PilihPeriode
+        {/* Tab Staf dan Mesin berisi keadaan sekarang, tidak ikut periode */}
+        {!tanpaPeriode && <PilihPeriode
           periode={periode}
           dari={kustomDari}
           sampai={kustomSampai}
@@ -806,18 +739,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             </div>
 
             <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <button
-                onClick={() => {
-                  setNewStokAirInput(pengaturan.stok_air_baku_saat_ini ?? 0);
-                  const defaultMeter = meterDepoHitungOtomatis > 0 ? meterDepoHitungOtomatis : (hasMeterEntryKasir ? meterDepoEntryKasir! : (pengaturan.meteran_air_awal_liter ?? 10000));
-                  setNewMeterAirInput(defaultMeter);
-                  setShowOwnerMeterAdjustModal(true);
-                }}
-                className="btn btn-primary btn-sm"
-                style={{ background: 'linear-gradient(135deg, var(--c-green-strong) 0%, var(--c-green-deep) 100%)', fontWeight: 700, padding: '8px 14px', border: 'none' }}
-              >
-                Pesan / tambah air baku
-              </button>
+              {currentUser?.role === 'owner' && <a className="btn btn-primary btn-sm" href="/owner/keuangan">Catat pembelian air</a>}
 
               <button
                 onClick={() => {
@@ -879,6 +801,11 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
               if (baruOnline > 0) butir.push({ kunci: 'online-baru', teks: `${baruOnline} pesanan online menunggu konfirmasi`, aksi: tautan('Buka', '/kasir/pesanan-masuk') });
               if (telatOnline > 0) butir.push({ kunci: 'online-telat', teks: `${telatOnline} pesanan online melewati estimasi tiba`, aksi: tautan('Kabari', '/kasir/pesanan-masuk') });
             }
+            perluServis.forEach(k => butir.push({
+              kunci: 'servis-' + k.komp.id,
+              teks: k.status === 'lewat' ? `${k.komp.nama_komponen} waktunya ${hanyaDicuci(k.komp) ? 'dicuci' : 'diganti'}` : `${k.komp.nama_komponen} sebentar lagi ${hanyaDicuci(k.komp) ? 'dicuci' : 'diganti'}, sisa ${Math.round(k.sisa).toLocaleString('id-ID')} liter`,
+              aksi: tombol('Lihat', () => bukaTabDashboard('pemeliharaan')),
+            }));
             if (hasClosedShift && totalSelisihKasShift !== 0) butir.push({
               kunci: 'selisih', teks: `Selisih kas shift ${AppStore.formatRupiah(totalSelisihKasShift)} (${namaPeriode})`,
               aksi: tombol('Periksa', () => bukaTabDashboard('keuangan')),
@@ -1103,209 +1030,18 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       {/* TAB CONTENT 3: STAF */}
       {activeTab === 'karyawan_piutang' && <StafKasbon rekap={getRekapKaryawanList()} onTersimpan={setActiveExpenseReceipt} />}
 
-      {/* TAB CONTENT 4: PEMELIHARAAN FILTER */}
+      {/* TAB CONTENT 4: MESIN DAN SERVIS */}
       {activeTab === 'pemeliharaan' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          {/* SECTION KONTROL METERAN AIR & STOK AIR BAKU DEPO (KHUSUS LOGIN BY OWNER) */}
-          {(currentUser?.role === 'owner' || !currentUser) && (
-        <div className="glass-card animate-fade-in" style={{ padding: '20px', borderLeft: '4px solid var(--c-sky)', background: 'rgba(2, 132, 199, 0.1)' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '12px' }}>
-            <div>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Droplets size={22} color="#38bdf8" /> Meteran Air dan Stok Air Baku Depo
-              </h3>
-              <p style={{ color: 'var(--text-muted)', fontSize: '0.85rem', marginTop: '2px' }}>
-                Otomatis bertambah dari Pengisian Tangki Air Baku (+Liter) &amp; Otomatis berkurang saat ada Penjualan POS Kasir (-Liter).
-              </p>
-            </div>
-
-            <button 
-              onClick={() => {
-                setNewStokAirInput(pengaturan.stok_air_baku_saat_ini ?? 0);
-                const defaultMeter = meterDepoHitungOtomatis > 0 ? meterDepoHitungOtomatis : (hasMeterEntryKasir ? meterDepoEntryKasir! : (pengaturan.meteran_air_awal_liter ?? 10000));
-                setNewMeterAirInput(defaultMeter);
-                setShowOwnerMeterAdjustModal(true);
-              }}
-              className="btn btn-primary btn-sm"
-              style={{ background: 'linear-gradient(135deg, var(--c-primary) 0%, var(--c-sky) 100%)', fontWeight: 700, padding: '8px 14px' }}
-            >
-              Koreksi meter dan stok air baku
-            </button>
-          </div>
-
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setShowMeteran(v => !v)}
-            aria-expanded={showMeteran}
-            style={{ marginTop: '12px' }}
-          >
-            {showMeteran ? 'Sembunyikan rincian meteran' : 'Lihat rincian meteran'}
-          </button>
-
-          {showMeteran && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px', marginTop: '16px' }}>
-            {/* Card 1: Stok Air Baku */}
-            <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>STOK AIR BAKU TANGKI DEPO</span>
-              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: (pengaturan.stok_air_baku_saat_ini || 0) <= (pengaturan.min_stok_air_baku_liter ?? 2000) ? 'var(--c-red)' : 'var(--c-green)', marginTop: '4px' }}>
-                {(pengaturan.stok_air_baku_saat_ini ?? 0).toLocaleString('id-ID')} Liter
-              </h4>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Min Target: {(pengaturan.min_stok_air_baku_liter ?? 2000).toLocaleString('id-ID')} Liter</span>
-            </div>
-
-            {/* Card 2: Meter Depo Hitung Otomatis */}
-            <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--c-blue-soft)', fontWeight: 600 }}>METER DEPO HITUNG OTOMATIS</span>
-              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-sky)', marginTop: '4px' }}>
-                {meterDepoHitungOtomatis.toLocaleString('id-ID')} Liter
-              </h4>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
-                Awal + Penjualan POS (+{totalLiterShift.toLocaleString('id-ID')} L)
-              </span>
-            </div>
-
-            {/* Card 3: Meter Depo Entry Tutup Kasir */}
-            <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--c-amber)', fontWeight: 600 }}>METER ENTRY TUTUP KASIR</span>
-              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-amber)', marginTop: '4px' }}>
-                {hasMeterEntryKasir ? `${meterDepoEntryKasir!.toLocaleString('id-ID')} Liter` : '0 Liter'}
-              </h4>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-2)' }}>
-                {latestClosedShift ? `Kasir: ${latestClosedShift.kasir_nama}` : (pesananList || []).length === 0 ? 'Data Direset (0 Liter)' : 'Belum Tutup Shift'}
-              </span>
-            </div>
-
-            {/* Card 4: Selisih Meteran Air Depo */}
-            <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>SELISIH METERAN DEPO</span>
-              <h4 style={{
-                fontSize: '1.25rem', fontWeight: 800, marginTop: '4px',
-                color: !hasMeterEntryKasir ? 'var(--text-muted)' : selisihMeterAirDepo === 0 ? 'var(--c-green)' : selisihMeterAirDepo > 0 ? 'var(--c-sky)' : 'var(--c-red)'
-              }}>
-                {!hasMeterEntryKasir 
-                  ? 'PAS (0 Liter)' 
-                  : selisihMeterAirDepo === 0 
-                    ? 'PAS (0 Liter)' 
-                    : `${selisihMeterAirDepo > 0 ? '+' : ''}${selisihMeterAirDepo.toLocaleString('id-ID')} Liter`
-                }
-              </h4>
-              <span style={{ fontSize: '0.75rem', color: !hasMeterEntryKasir ? 'var(--text-muted)' : selisihMeterAirDepo === 0 ? 'var(--c-green)' : 'var(--c-red-soft)' }}>
-                {!hasMeterEntryKasir 
-                  ? 'Menunggu Laporan Kasir' 
-                  : selisihMeterAirDepo === 0 
-                    ? 'Sesuai Nota POS & Fisik' 
-                    : selisihMeterAirDepo < 0 
-                      ? 'Pemakaian Air Belum Tercatat POS' 
-                      : 'Entry Kasir Lebih Tinggi'
-                }
-              </span>
-            </div>
-
-            {/* Card 5: Air Terkuras */}
-            <div style={{ background: 'var(--inset-70)', padding: '14px', borderRadius: '12px', border: '1px solid var(--glass-border)' }}>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 600 }}>AIR TERKURAS ({namaPeriode})</span>
-              <h4 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', marginTop: '4px' }}>
-                {totalLiterTerjual.toLocaleString('id-ID')} Liter
-              </h4>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Total produk air terisi</span>
-            </div>
-          </div>
-          )}
-        </div>
-      )}
-
-
-          {/* SECTION 5: Notifikasi Servis Mesin & Air Baku Depo */}
-          <div className="glass-card animate-fade-in" style={{ padding: '24px', borderLeft: isAirBakuMenipis ? '4px solid var(--c-red-strong)' : '4px solid var(--c-amber)' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '14px', flexWrap: 'wrap', gap: '8px' }}>
-              <h3 style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <AlertTriangle size={20} color={isAirBakuMenipis ? '#ef4444' : '#fbbf24'} /> Servis Mesin dan Air Baku Depo
-              </h3>
-              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                Total Produksi Sejak Awal: <strong>{literSejakAwal.toLocaleString('id-ID')} Liter</strong>
-              </span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '14px' }}>
-              {/* Card Air Baku */}
-              <div style={{
-                background: isAirBakuMenipis ? 'rgba(239, 68, 68, 0.15)' : 'var(--inset-70)',
-                border: isAirBakuMenipis ? '1px solid var(--c-red-strong)' : '1px solid var(--glass-border)',
-                padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'
-              }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '12px' }}>
-                  <Droplets size={24} color={isAirBakuMenipis ? '#ef4444' : '#34d399'} style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>Stok Air Baku Tangki</h4>
-                      {isAirBakuMenipis && <span className="badge badge-danger">MENIPIS</span>}
-                    </div>
-                    <p style={{ fontSize: '0.85rem', color: isAirBakuMenipis ? 'var(--c-red)' : 'var(--c-green)', fontWeight: 700, marginTop: '4px' }}>
-                      {stokAirBakuSaatIni} Liter (Minimum: {minStokAirBaku} Liter)
-                    </p>
-                    <p style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '2px' }}>
-                      {isAirBakuMenipis ? 'Segera lakukan pemesanan Truk Tangki Air Baku!' : 'Stok air baku masih mencukupi.'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Cards Dynamic Komponen Servis */}
-              {activeKomponenList.map(komp => {
-                const terpakaiLiter = Math.max(0, literSejakAwal - (komp.liter_terakhir_ganti || 0));
-                const sisaLiter = komp.batas_liter - terpakaiLiter;
-                const persen = Math.min(100, Math.round((terpakaiLiter / komp.batas_liter) * 100));
-                const isPerluGanti = terpakaiLiter >= komp.batas_liter;
-                const isHampirGanti = sisaLiter <= (komp.batas_liter * 0.2);
-
-                return (
-                  <div key={komp.id} style={{
-                    background: isPerluGanti ? 'rgba(239, 68, 68, 0.15)' : isHampirGanti ? 'rgba(245, 158, 11, 0.15)' : 'var(--inset-70)',
-                    border: isPerluGanti ? '1px solid var(--c-red-strong)' : isHampirGanti ? '1px solid var(--c-amber-strong)' : '1px solid var(--glass-border)',
-                    padding: '16px', borderRadius: '12px', display: 'flex', flexDirection: 'column', justifyContent: 'space-between'
-                  }}>
-                    <div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
-                        <h4 style={{ fontSize: '0.95rem', fontWeight: 700, color: 'var(--text-main)' }}>{komp.nama_komponen}</h4>
-                        <span className={`badge ${isPerluGanti ? 'badge-danger' : isHampirGanti ? 'badge-warning' : 'badge-primary'}`}>
-                          {isPerluGanti ? 'WAJIB SERVIS' : isHampirGanti ? 'SERVIS DEKAT' : 'NORMAL'}
-                        </span>
-                      </div>
-
-                      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-                        {komp.keterangan || 'Pemeliharaan berkala'}
-                      </p>
-
-                      <div style={{ marginTop: '10px' }}>
-                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', color: 'var(--text-2)', marginBottom: '4px' }}>
-                          <span>Terpakai: {terpakaiLiter} / {komp.batas_liter} Liter</span>
-                          <span style={{ fontWeight: 700 }}>{persen}%</span>
-                        </div>
-                        <div style={{ width: '100%', height: '6px', background: 'var(--w-10)', borderRadius: '3px', overflow: 'hidden' }}>
-                          <div style={{
-                            width: `${persen}%`, height: '100%',
-                            background: isPerluGanti ? 'var(--c-red-strong)' : isHampirGanti ? 'var(--c-amber-strong)' : 'var(--c-green)',
-                            transition: 'width 0.3s ease'
-                          }} />
-                        </div>
-                      </div>
-                    </div>
-
-                    <button 
-                      type="button" 
-                      onClick={() => handleResetKomponenServis(komp.id)} 
-                      className={`btn btn-sm ${isPerluGanti ? 'btn-danger' : 'btn-secondary'}`}
-                      style={{ marginTop: '14px', width: '100%', justifyContent: 'center' }}
-                    >
-                      <RotateCcw size={14} /> Tandai Sudah Diganti / Servis
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
+        <MesinServis
+          pengaturan={pengaturan}
+          pesananList={pesananList}
+          produkList={produkList}
+          shiftList={shiftList}
+          fotoMeterList={fotoMeterList}
+          pemilik={currentUser?.role === 'owner' || !currentUser}
+          onLihatFoto={lihatFoto}
+          onBerubah={loadData}
+        />
       )}
 
       {/* TAB CONTENT 5: RIWAYAT TRANSAKSI POS */}
@@ -1507,87 +1243,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
                 </button>
                 <button type="submit" className="btn btn-success" style={{ flex: 1, fontWeight: 700 }}>
                   <Check size={18} /> Simpan Target
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* Modal Adjust Meteran Air & Stok Air Baku Depo (Owner Only) */}
-      {showOwnerMeterAdjustModal && (
-        <div data-lapis style={{
-          position: 'fixed', top: 0, left: 0, right: 0, bottom: 0,
-          background: 'rgba(0,0,0,0.85)', backdropFilter: 'blur(8px)',
-          display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 10000, padding: '16px', overflowY: 'auto'
-        }}>
-          <div className="glass-card animate-fade-in" style={{ margin: 'auto',
-            width: '100%', maxWidth: '480px', padding: '26px', background: 'var(--surface-solid)',
-            border: '2px solid var(--c-sky)', boxShadow: '0 25px 50px -12px rgba(0,0,0,0.8)'
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '18px' }}>
-              <h3 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <Droplets size={22} color="#38bdf8" /> Adjust Meter &amp; Stok Air Baku (Owner Only)
-              </h3>
-              <button aria-label="Tutup" type="button" onClick={() => setShowOwnerMeterAdjustModal(false)} style={{ background: 'none', border: 'none', color: 'var(--text-muted)', cursor: 'pointer' }}>
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={(e) => {
-              e.preventDefault();
-              const { pengaturan: updatedP, shiftList: updatedShiftList } = AppStore.adjustMeterAndStokByOwner(
-                Number(newStokAirInput) || 0,
-                Number(newMeterAirInput) || 0
-              );
-              setPengaturan(updatedP);
-              setShiftList(updatedShiftList);
-              setShowOwnerMeterAdjustModal(false);
-              alert('Adjust Meteran Air & Stok Air Baku Depo Berhasil Disimpan!\n\nCatatan meteran kasir & selisih telah dikalibrasi sesuai angka meteran terbaru.');
-            }} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              
-              <div className="form-group">
-                <label className="form-label" style={{ fontWeight: 700 }}>
-                  Stok Air Baku Tangki Depo Saat Ini (Liter)
-                </label>
-                <input 
-                  type="number" 
-                  className="form-input" 
-                  value={newStokAirInput}
-                  onChange={(e) => setNewStokAirInput(Number(e.target.value))}
-                  required 
-                  min={0}
-                  style={{ fontSize: '1.1rem', fontWeight: 700 }}
-                />
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                  Jumlah total air baku fisik yang tersisa di dalam tangki depo.
-                </span>
-              </div>
-
-              <div className="form-group">
-                <label className="form-label" style={{ fontWeight: 700 }}>
-                  Posisi Meteran Air Depo (Liter / Baseline Flowmeter)
-                </label>
-                <input 
-                  type="number" 
-                  className="form-input" 
-                  value={newMeterAirInput}
-                  onChange={(e) => setNewMeterAirInput(Number(e.target.value))}
-                  required 
-                  min={0}
-                  style={{ fontSize: '1.1rem', fontWeight: 700 }}
-                />
-                <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: '4px', display: 'block' }}>
-                  Posisi angka meteran air fisik depo saat ini (Setara {((Number(newMeterAirInput) || 0) / 1000).toFixed(1)} M³).
-                </span>
-              </div>
-
-              <div style={{ display: 'flex', gap: '10px', marginTop: '10px' }}>
-                <button type="button" onClick={() => setShowOwnerMeterAdjustModal(false)} className="btn btn-secondary" style={{ flex: 1 }}>
-                  Batal
-                </button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 1, fontWeight: 700, background: 'linear-gradient(135deg, var(--c-primary) 0%, var(--c-sky) 100%)' }}>
-                  <Check size={18} /> Simpan Adjust Owner
                 </button>
               </div>
             </form>

@@ -361,7 +361,7 @@ export default function BukaShiftModal({ isOpen, onShiftOpened, onClose, onSubmi
               <input 
                 type="number" 
                 className="form-input" 
-                value={meterAwal} 
+                step="any" value={meterAwal} 
                 onChange={(e) => setMeterAwal(Number(e.target.value))}
                 placeholder="Contoh: 5000"
                 required 

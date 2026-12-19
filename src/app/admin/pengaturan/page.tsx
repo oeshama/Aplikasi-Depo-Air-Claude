@@ -5,6 +5,7 @@ import React, { useState, useEffect } from 'react';
 import DataBackupBersihPanel from '@/components/DataBackupBersihPanel';
 import { PengaturanDepo, KomponenServis, Karyawan, UserApp, GalonPinjamanPelanggan, Kontak } from '@/lib/types';
 import { AppStore } from '@/lib/store';
+import { hanyaDicuci } from '@/lib/mesin';
 import LokasiField from '@/components/LokasiField';
 import { PERIODE_TARGET, ambilTarget, aturTarget, LITER_PER_GALON } from '@/lib/target';
 import { cetakUji, namaCetak } from '@/lib/cetak';
@@ -38,9 +39,19 @@ export default function AdminPengaturanPage() {
   const [pengaturan, setPengaturan] = useState<PengaturanDepo>(AppStore.getPengaturan());
   const [saveSuccess, setSaveSuccess] = useState(false);
   // Kategori yang sedang dibuka (kosong = daftar kategori) dan salinan data yang terakhir disimpan
+  // Yang disimpan hanya bagian yang diubah di halaman ini. Sisanya memakai data terbaru, supaya stok air
+  // dan galon yang berubah di kasir selama halaman ini terbuka tidak tertimpa angka lama.
   const simpanPengaturan = (data: PengaturanDepo) => {
-    AppStore.savePengaturan(data);
-    setDisimpanJson(JSON.stringify(data));
+    const lama: Record<string, unknown> = disimpanJson ? JSON.parse(disimpanJson) : {};
+    const terbaru = AppStore.getPengaturan() as unknown as Record<string, unknown>;
+    const gabung = { ...data } as unknown as Record<string, unknown>;
+    Object.keys(gabung).forEach(k => {
+      if (k in lama && k in terbaru && JSON.stringify(gabung[k]) === JSON.stringify(lama[k])) gabung[k] = terbaru[k];
+    });
+    const final = gabung as unknown as PengaturanDepo;
+    AppStore.savePengaturan(final);
+    setPengaturan(final);
+    setDisimpanJson(JSON.stringify(final));
   };
   const [kategori, setKategori] = useState<KategoriId | null>(null);
   const [tautanPesan, setTautanPesan] = useState<string>('');
@@ -477,22 +488,24 @@ export default function AdminPengaturanPage() {
       return;
     }
 
-    const updatedPengaturan: PengaturanDepo = {
-      ...pengaturan,
+    const koreksi = {
       stok_air_baku_saat_ini: Number(stokAirBakuInput) || 0,
       stok_galon_milik_depo: Number(stokGalonMilikInput) || 0,
       stok_galon_di_depo: Number(stokGalonDiDepoInput) || 0,
       stok_galon_rusak: Number(stokGalonRusakInput) || 0,
       meteran_air_awal_liter: Number(meteranAirAwalInput) || 0,
       galon_pinjaman_pelanggan: pinjamanListState,
-      komponen_servis_list: komponenStokState
+      komponen_servis_list: (AppStore.getPengaturan().komponen_servis_list || []).map(k => {
+        const diisi = komponenStokState.find(x => x.id === k.id);
+        return diisi ? { ...k, stok_komponen: diisi.stok_komponen } : k;
+      })
     };
 
-    setPengaturan(updatedPengaturan);
-    AppStore.adjustMeterAndStokByOwner(
-      Number(stokAirBakuInput) || 0,
-      Number(meteranAirAwalInput) || 0
-    );
+    // Langsung tersimpan. Isian lain di halaman ini yang belum disimpan tidak ikut tersimpan.
+    AppStore.savePengaturan({ ...AppStore.getPengaturan(), ...koreksi });
+    window.dispatchEvent(new Event('depo_pengaturan_updated'));
+    setPengaturan(prev => ({ ...prev, ...koreksi }));
+    setDisimpanJson(prev => JSON.stringify({ ...JSON.parse(prev || '{}'), ...koreksi }));
 
     // Sync Kontak galon_dipinjam
     const allKontak = AppStore.getKontak();
@@ -505,7 +518,7 @@ export default function AdminPengaturanPage() {
     AppStore.saveKontak(updatedKontak);
 
     setShowStokOpnameModal(false);
-    alert('Koreksi Stok Opname (Galon Milik Depo, Pinjaman Pelanggan, Meteran Air Awal, & Stok Komponen Mesin) Berhasil Disimpan oleh Owner!');
+    alert('Koreksi stok sudah tersimpan.');
   };
 
   const tampil = (...ids: KategoriId[]) => kategori !== null && ids.includes(kategori);
@@ -1436,7 +1449,7 @@ export default function AdminPengaturanPage() {
                 <input 
                   type="number" 
                   className="form-input" 
-                  value={pengaturan.min_stok_air_baku_liter} 
+                  step="any" value={pengaturan.min_stok_air_baku_liter} 
                   onChange={(e) => setPengaturan(prev => ({ ...prev, min_stok_air_baku_liter: Number(e.target.value) }))}
                   placeholder="2000"
                   style={{ marginTop: '4px' }}
@@ -1452,7 +1465,7 @@ export default function AdminPengaturanPage() {
                 <input 
                   type="number" 
                   className="form-input" 
-                  value={pengaturan.stok_air_baku_saat_ini} 
+                  step="any" value={pengaturan.stok_air_baku_saat_ini} 
                   onChange={(e) => setPengaturan(prev => ({ ...prev, stok_air_baku_saat_ini: Number(e.target.value) }))}
                   placeholder="5000"
                   style={{ marginTop: '4px' }}
@@ -1530,7 +1543,7 @@ export default function AdminPengaturanPage() {
                       <input 
                         type="number" 
                         className="form-input" 
-                        value={komp.batas_liter}
+                        step="any" value={komp.batas_liter}
                         onChange={(e) => handleUpdateKomponen(komp.id, 'batas_liter', Number(e.target.value))}
                         placeholder="5000"
                         required
@@ -1538,15 +1551,28 @@ export default function AdminPengaturanPage() {
                     </div>
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
-                      <label className="form-label">Liter Terakhir Diganti</label>
+                      <label className="form-label">Liter Terakhir Diganti (terisi sendiri)</label>
                       <input 
                         type="number" 
                         className="form-input" 
-                        value={komp.liter_terakhir_ganti}
+                        step="any" value={komp.liter_terakhir_ganti}
                         onChange={(e) => handleUpdateKomponen(komp.id, 'liter_terakhir_ganti', Number(e.target.value))}
                         placeholder="0"
                         required
                       />
+                    </div>
+
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" htmlFor={`rawat-${komp.id}`}>Perawatannya</label>
+                      <select
+                        id={`rawat-${komp.id}`}
+                        className="form-select"
+                        value={hanyaDicuci(komp) ? 'cuci' : 'ganti'}
+                        onChange={(e) => handleUpdateKomponen(komp.id, 'jenis_perawatan', e.target.value)}
+                      >
+                        <option value="ganti">Diganti baru</option>
+                        <option value="cuci">Hanya dicuci</option>
+                      </select>
                     </div>
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
@@ -2229,7 +2255,7 @@ export default function AdminPengaturanPage() {
                     <input 
                       type="number" 
                       className="form-input" 
-                      value={stokAirBakuInput}
+                      step="any" value={stokAirBakuInput}
                       onChange={(e) => setStokAirBakuInput(Number(e.target.value))}
                       placeholder="4200"
                       min={0}
@@ -2244,7 +2270,7 @@ export default function AdminPengaturanPage() {
                     <input 
                       type="number" 
                       className="form-input" 
-                      value={meteranAirAwalInput}
+                      step="any" value={meteranAirAwalInput}
                       onChange={(e) => setMeteranAirAwalInput(Number(e.target.value))}
                       placeholder="125000"
                       min={0}

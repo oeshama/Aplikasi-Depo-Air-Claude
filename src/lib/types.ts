@@ -343,7 +343,18 @@ export interface KomponenServis {
   liter_terakhir_ganti: number;
   keterangan?: string;
   stok_komponen?: number;
+  jenis_perawatan?: 'ganti' | 'cuci';  // cuci = tidak memakai stok cadangan (mis. backwash)
+  riwayat_servis?: CatatanServis[];    // terbaru di depan
   aktif: boolean;
+}
+
+export interface CatatanServis {
+  waktu: string;
+  oleh: string;
+  terpakai: number;       // liter yang sudah lewat sejak servis sebelumnya
+  liter: number;          // total air terjual saat servis ini dicatat
+  liter_sebelum: number;  // isi "liter terakhir diganti" sebelumnya, untuk membatalkan
+  pakai_cadangan: boolean;
 }
 
 export interface Karyawan {
@@ -451,6 +462,7 @@ export interface ShiftKasir {
   saldo_akhir_aktual?: number;
   meter_akhir?: number;
   total_pemakaian_air_liter?: number;
+  meter_sebelum_koreksi?: { awal?: number; akhir?: number; oleh: string; waktu: string }; // angka asli kasir bila owner memperbaikinya
   selisih?: number;
   total_setoran_kurir?: number;        // setoran kurir yang diterima selama shift ini
   uang_di_kurir_saat_tutup?: number;   // uang tunai yang masih dibawa kurir saat shift ditutup

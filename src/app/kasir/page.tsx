@@ -165,7 +165,7 @@ export default function KasirPage() {
   const [volumeAirBaku, setVolumeAirBaku] = useState<number>(5000);
   const [hargaPerolehanAir, setHargaPerolehanAir] = useState<number>(350000);
   const [tipsSopirAir, setTipsSopirAir] = useState<number>(20000);
-  const [meteranWaktuDiisi, setMeteranWaktuDiisi] = useState<number>(10000);
+  const [meteranWaktuDiisi, setMeteranWaktuDiisi] = useState<number>(0);
 
   // New Recipient / Penerima Baru State
   const [showAddPenerimaInput, setShowAddPenerimaInput] = useState<boolean>(false);
@@ -379,7 +379,7 @@ export default function KasirPage() {
       volume_air_masuk_liter: kategoriPengeluaran === 'pembelian_air_baku' ? Number(volumeAirBaku) : undefined,
       harga_perolehan_air: kategoriPengeluaran === 'pembelian_air_baku' ? Number(hargaPerolehanAir) : undefined,
       tips_sopir_pengirim: kategoriPengeluaran === 'pembelian_air_baku' ? Number(tipsSopirAir) : undefined,
-      meteran_waktu_diisi_liter: kategoriPengeluaran === 'pembelian_air_baku' ? Number(meteranWaktuDiisi) : undefined,
+      meteran_waktu_diisi_liter: kategoriPengeluaran === 'pembelian_air_baku' && Number(meteranWaktuDiisi) > 0 ? Number(meteranWaktuDiisi) : undefined,
     };
 
     // Pengeluaran lain-lain yang melewati batas per shift: tunggu persetujuan owner
@@ -398,22 +398,19 @@ export default function KasirPage() {
       return;
     }
 
-    // Simpan perubahan meteran supaya bisa dikembalikan bila pembelian ini dibatalkan
+    // Membeli air tidak mengubah angka meteran (meteran menghitung air yang keluar), jadi tidak ada yang perlu dikembalikan bila dibatalkan
     if (kategoriPengeluaran === 'pembelian_air_baku' && volumeAirBaku > 0) {
-      const p0 = AppStore.getPengaturan();
-      const meterBaru = Number(meteranWaktuDiisi) || ((p0.meteran_air_awal_liter ?? 0) + Number(volumeAirBaku));
-      newPengeluaran.meteran_delta_liter = meterBaru - (p0.meteran_air_awal_liter ?? 0);
+      newPengeluaran.meteran_delta_liter = 0;
     }
     AppStore.addPengeluaran(newPengeluaran);
 
-    // Update stok air baku & meteran air saat ini if pembelian_air_baku
+    // Pembelian air baku menambah stok tangki
     if (kategoriPengeluaran === 'pembelian_air_baku' && volumeAirBaku > 0) {
       const p = AppStore.getPengaturan();
       const updatedStok = (p.stok_air_baku_saat_ini || 0) + Number(volumeAirBaku);
       const updatedPengaturan = { 
         ...p, 
-        stok_air_baku_saat_ini: updatedStok,
-        meteran_air_awal_liter: Number(meteranWaktuDiisi) || ((p.meteran_air_awal_liter ?? 0) + Number(volumeAirBaku))
+        stok_air_baku_saat_ini: updatedStok
       };
       AppStore.savePengaturan(updatedPengaturan);
       window.dispatchEvent(new Event('depo_pengaturan_updated'));
@@ -2249,7 +2246,7 @@ export default function KasirPage() {
                       <input 
                         type="number" 
                         className="form-input"
-                        value={volumeAirBaku || ''}
+                        step="any" value={volumeAirBaku || ''}
                         onChange={(e) => {
                           const vol = Number(e.target.value);
                           setVolumeAirBaku(vol);
@@ -2302,15 +2299,14 @@ export default function KasirPage() {
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" style={{ fontSize: '0.85rem' }}>
-                        Meteran Waktu Diisi (Liter) <span style={{ color: 'var(--c-red-strong)' }}>*</span>
+                        Angka meteran (opsional)
                       </label>
                       <input 
                         type="number" 
                         className="form-input"
-                        value={meteranWaktuDiisi || ''}
+                        step="any" value={meteranWaktuDiisi || ''}
                         onChange={(e) => setMeteranWaktuDiisi(Number(e.target.value))}
-                        placeholder="10000"
-                        required={kategoriPengeluaran === 'pembelian_air_baku'}
+                        placeholder="Boleh kosong"
                         min={0}
                       />
                     </div>
@@ -2323,7 +2319,7 @@ export default function KasirPage() {
                     </strong>
                   </div>
                   <span style={{ fontSize: '0.75rem', color: 'var(--c-sky)' }}>
-                    Stok Air Baku di Tangki Depo akan otomatis bertambah <strong>+{volumeAirBaku} Liter</strong> &amp; Posisi Meteran Air diperbarui ke <strong>{meteranWaktuDiisi.toLocaleString('id-ID')} Liter</strong> setelah disimpan.
+                    Stok air di tangki bertambah <strong>{volumeAirBaku.toLocaleString('id-ID')} liter</strong> setelah disimpan.
                   </span>
                 </div>
               )}
