@@ -493,6 +493,13 @@ option { background: var(--surface-solid); color: var(--text-main); }
   gap: 12px;
 }
 
+.sticky-checkout .btn-success { min-width: 150px; }
+@media (max-width: 480px) {
+  .sticky-checkout-inner { gap: 8px; }
+  .sticky-checkout .btn { padding-left: 12px; padding-right: 12px; }
+  .sticky-checkout .btn-success { min-width: 106px; }
+}
+
 .seg-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(104px, 1fr));
@@ -660,6 +667,7 @@ button.nav-kas.minus { background: rgba(239, 68, 68, 0.12); border-color: var(--
   /* Tab dashboard ada di menu samping; kalau menunya disembunyikan, tab muncul lagi di halaman */
   html:not([data-menu="tutup"]) .tab-dashboard { display: none; }
   .app-shell { padding-left: 264px; }
+  html:not([data-menu="tutup"]) .sticky-checkout { left: 264px; }
   html[data-menu="tutup"] .app-nav { display: none; }
   html[data-menu="tutup"] .app-shell { padding-left: 0; padding-top: 56px; }
   html[data-menu="tutup"] .nav-buka-samping { display: inline-flex; position: fixed; top: 12px; left: 12px; z-index: 40; }

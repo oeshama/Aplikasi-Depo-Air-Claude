@@ -1113,6 +1113,14 @@ export default function KasirPage() {
   };
 
   // Bayar: shift harus sudah dibuka, kalau belum popup buka shift muncul lagi
+  // Membatalkan pesanan yang belum dibayar. Bisa dipakai walaupun shift belum dibuka.
+  const batalkanKeranjang = async () => {
+    const jumlah = cartItems.reduce((acc, item) => acc + item.jumlah, 0);
+    if (jumlah > 1 && !(await konfirmasi({ judul: 'Batalkan pesanan ini?', isi: `${jumlah} item di keranjang akan dikosongkan.`, tombol: 'Ya, batalkan', bahaya: true }))) return;
+    clearCart();
+    setShowOpsi(false);
+  };
+
   const openCheckout = () => {
     if (needsShift) {
       setShowBukaShiftModal(true);
@@ -1290,7 +1298,7 @@ export default function KasirPage() {
                       onClick={() => updateQuantity(prod.id, -1)}
                       aria-label={`Kurangi ${prod.nama_produk}`}
                       disabled={qty === 0}
-                      style={{ opacity: qty === 0 ? 0.4 : 1 }}
+                      style={qty === 0 ? { opacity: 0.4 } : { background: 'var(--surface-solid)' }}
                     >
                       <Minus size={18} aria-hidden="true" />
                     </button>
@@ -1314,9 +1322,10 @@ export default function KasirPage() {
               <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>
                 {cartItems.reduce((acc, item) => acc + item.jumlah, 0)} item{isDelivery ? ' - diantar' : ''}
               </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)' }}>{AppStore.formatRupiah(totalAkhir)}</div>
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--c-green)', whiteSpace: 'nowrap' }}>{AppStore.formatRupiah(totalAkhir)}</div>
             </div>
-            <button type="button" className="btn btn-success btn-lg" onClick={openCheckout} style={{ minWidth: '150px' }}>
+            <button type="button" className="btn btn-secondary btn-lg" onClick={batalkanKeranjang}>Batal</button>
+            <button type="button" className="btn btn-success btn-lg" onClick={openCheckout}>
               <ShoppingCart size={20} aria-hidden="true" /> Bayar
             </button>
           </div>

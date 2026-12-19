@@ -132,7 +132,7 @@ export const TOPIK: Topik[] = [
     ringkas: 'Langkah transaksi biasa untuk pelanggan yang datang ke depo.',
     buka: { href: '/kasir', label: 'Buka POS Kasir' },
     langkah: [
-      'Di "Pilih Produk", tekan tombol + pada produk yang dibeli. Tombol − untuk mengurangi. Kalau banyak, ketuk angkanya lalu ketik jumlahnya, misalnya 30.',
+      'Di "Pilih Produk", tekan tombol + pada produk yang dibeli. Tombol − untuk mengurangi. Kalau banyak, ketuk angkanya lalu ketik jumlahnya, misalnya 30. Salah pilih? Tekan "Batal" di bagian bawah untuk mengosongkan semuanya.',
       'Tekan tombol hijau "Bayar" di bagian bawah. Lembar "Pembayaran" terbuka.',
       'Periksa daftar barang dan total. Ubah jumlahnya di sini kalau salah.',
       'Pilih cara bayar: Tunai, QRIS, Transfer, EDC Debit, atau Hutang.',
