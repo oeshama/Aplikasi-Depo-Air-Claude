@@ -5,7 +5,7 @@ import React, { useState, useEffect } from 'react';
 import DataBackupBersihPanel from '@/components/DataBackupBersihPanel';
 import { PengaturanDepo, KomponenServis, Karyawan, UserApp, GalonPinjamanPelanggan, Kontak } from '@/lib/types';
 import { AppStore } from '@/lib/store';
-import { hanyaDicuci } from '@/lib/mesin';
+import { berdasarkanWaktu, hanyaDicuci } from '@/lib/mesin';
 import LokasiField from '@/components/LokasiField';
 import { PERIODE_TARGET, ambilTarget, aturTarget, LITER_PER_GALON } from '@/lib/target';
 import { cetakUji, namaCetak } from '@/lib/cetak';
@@ -1539,6 +1539,44 @@ export default function AdminPengaturanPage() {
                     </div>
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" htmlFor={`hitung-${komp.id}`}>Diingatkan berdasarkan</label>
+                      <select
+                        id={`hitung-${komp.id}`}
+                        className="form-select"
+                        value={berdasarkanWaktu(komp) ? 'waktu' : 'liter'}
+                        onChange={(e) => handleUpdateKomponen(komp.id, 'hitung', e.target.value)}
+                      >
+                        <option value="liter">Jumlah air (liter)</option>
+                        <option value="waktu">Waktu (bulan), cocok untuk lampu UV</option>
+                      </select>
+                    </div>
+
+                    {berdasarkanWaktu(komp) ? (<>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" htmlFor={`bulan-${komp.id}`}>Diganti setiap (bulan)</label>
+                      <input
+                        id={`bulan-${komp.id}`}
+                        type="number"
+                        inputMode="numeric"
+                        min={1}
+                        className="form-input"
+                        value={komp.batas_bulan ?? 12}
+                        onChange={(e) => handleUpdateKomponen(komp.id, 'batas_bulan', Math.max(1, Math.round(Number(e.target.value) || 1)))}
+                      />
+                    </div>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
+                      <label className="form-label" htmlFor={`tgl-${komp.id}`}>Tanggal terakhir dipasang</label>
+                      <input
+                        id={`tgl-${komp.id}`}
+                        type="date"
+                        className="form-input"
+                        max={new Date().toLocaleDateString('en-CA')}
+                        value={(komp.tanggal_terakhir_ganti || komp.riwayat_servis?.[0]?.waktu) ? new Date((komp.tanggal_terakhir_ganti || komp.riwayat_servis?.[0]?.waktu)!).toLocaleDateString('en-CA') : ''}
+                        onChange={(e) => handleUpdateKomponen(komp.id, 'tanggal_terakhir_ganti', e.target.value ? new Date(e.target.value + 'T08:00:00').toISOString() : undefined)}
+                      />
+                    </div>
+                    </>) : (<>
+                    <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label">Batas Servis (Satuan Liter)</label>
                       <input 
                         type="number" 
@@ -1561,6 +1599,7 @@ export default function AdminPengaturanPage() {
                         required
                       />
                     </div>
+                    </>)}
 
                     <div className="form-group" style={{ marginBottom: 0 }}>
                       <label className="form-label" htmlFor={`rawat-${komp.id}`}>Perawatannya</label>

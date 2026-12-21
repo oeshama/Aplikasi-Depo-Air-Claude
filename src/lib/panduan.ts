@@ -664,6 +664,7 @@ export const TOPIK: Topik[] = [
       'Di Dashboard buka tab "Mesin dan servis". Paling atas ada sisa air di tangki dan perkiraan cukup untuk berapa hari. Kalau tidak sama dengan keadaan sebenarnya, tekan "Koreksi stok".',
       'Bagian "Servis mesin" mengurutkan komponen dari yang paling mendesak. Yang sudah atau hampir waktunya diservis juga muncul di "Perlu tindakan" di Ringkasan.',
       'Setelah servis, tekan "Sudah diganti" atau "Sudah dicuci". Hitungannya mulai lagi dari 0, tanggalnya tercatat, dan stok cadangan berkurang satu (kecuali yang hanya dicuci). Kalau keliru, buka "Riwayat" lalu tekan "Batalkan catatan terakhir".',
+      'Lampu UV diingatkan berdasarkan waktu, bukan liter, karena lampunya melemah seiring lama menyala: bawaannya tiap 12 bulan. Isi tanggal terakhir lampu dipasang di "Pengaturan Toko" > Operasional depo, atau tekan "Sudah diganti" saat memasang lampu baru. Komponen lain juga bisa diubah menjadi "Waktu (bulan)" di pengaturan yang sama.',
       'Bagian "Meteran air per shift" membandingkan air yang keluar menurut meteran dengan air yang tercatat terjual. Selisih kecil biasanya dari air bilas. Kalau besar dan berulang, periksa penjualan yang belum dicatat atau kebocoran.',
       'Kalau kasir salah mengetik angka meteran, buka shiftnya lalu tekan "Perbaiki angka". Angka asli dari kasir tetap terlihat.',
     ],

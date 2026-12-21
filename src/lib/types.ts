@@ -344,6 +344,9 @@ export interface KomponenServis {
   keterangan?: string;
   stok_komponen?: number;
   jenis_perawatan?: 'ganti' | 'cuci';  // cuci = tidak memakai stok cadangan (mis. backwash)
+  hitung?: 'liter' | 'waktu';          // waktu = diingatkan tiap sekian bulan (mis. lampu UV). Kosong: lampu UV waktu, lainnya liter
+  batas_bulan?: number;                // untuk hitung 'waktu', bawaan 12
+  tanggal_terakhir_ganti?: string;     // untuk hitung 'waktu': tanggal terakhir dipasang (ISO)
   riwayat_servis?: CatatanServis[];    // terbaru di depan
   aktif: boolean;
 }
@@ -351,10 +354,11 @@ export interface KomponenServis {
 export interface CatatanServis {
   waktu: string;
   oleh: string;
-  terpakai: number;       // liter yang sudah lewat sejak servis sebelumnya
+  terpakai: number;       // liter (atau hari, untuk komponen berdasarkan waktu) sejak servis sebelumnya
   liter: number;          // total air terjual saat servis ini dicatat
   liter_sebelum: number;  // isi "liter terakhir diganti" sebelumnya, untuk membatalkan
   pakai_cadangan: boolean;
+  tanggal_sebelum?: string; // isi "tanggal terakhir ganti" sebelumnya, untuk membatalkan (komponen berdasarkan waktu)
 }
 
 export interface Karyawan {

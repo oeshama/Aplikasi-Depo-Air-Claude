@@ -4,6 +4,7 @@ import {
   SetoranKurir, SetoranOwner, UangPegangan, PesananMasuk, Etalase, TautanPesan, PesananItem, FotoMeter, ModeFotoMeter, Rekening, MutasiKeuangan, JenisMutasi, NotifikasiOwner, SaldoKurir, MetodePembayaran, PermintaanPengeluaran
 } from './types';
 import { normalisasiHp, hpLokal } from './telepon';
+import { berdasarkanWaktu, bisaBatalServis, tanggalMulai } from './mesin';
 import { AUTH_AKTIF, adaSesiAkun, keluarAkun } from './auth';
 import { 
   DEMO_USERS, INITIAL_PRODUK, INITIAL_ZONA, INITIAL_KONTAK, 
@@ -2368,12 +2369,19 @@ export class AppStore {
         if (k.id !== kompId) return k;
         const cadangan = k.stok_komponen ?? 0;
         const dipakai = pakaiCadangan && cadangan > 0;
+        const kini = new Date().toISOString();
+        const waktu = berdasarkanWaktu(k);
+        const mulai = tanggalMulai(k);
         const catatan = {
-          waktu: new Date().toISOString(), oleh, terpakai: Math.max(0, literSekarang - (k.liter_terakhir_ganti || 0)),
-          liter: literSekarang, liter_sebelum: k.liter_terakhir_ganti || 0, pakai_cadangan: dipakai
+          waktu: kini, oleh,
+          // komponen berdasarkan waktu: lama pemakaian dalam hari
+          terpakai: waktu ? (mulai ? Math.max(0, Math.round((Date.now() - new Date(mulai).getTime()) / 86400000)) : 0) : Math.max(0, literSekarang - (k.liter_terakhir_ganti || 0)),
+          liter: literSekarang, liter_sebelum: k.liter_terakhir_ganti || 0, pakai_cadangan: dipakai,
+          ...(waktu ? { tanggal_sebelum: k.tanggal_terakhir_ganti || '' } : {})
         };
         return {
           ...k, liter_terakhir_ganti: literSekarang, stok_komponen: dipakai ? cadangan - 1 : k.stok_komponen,
+          ...(waktu ? { tanggal_terakhir_ganti: kini } : {}),
           riwayat_servis: [catatan, ...(k.riwayat_servis || [])].slice(0, 20)
         };
       })
@@ -2387,9 +2395,10 @@ export class AppStore {
       ...p,
       komponen_servis_list: (p.komponen_servis_list || []).map(k => {
         const [c, ...sisanya] = k.riwayat_servis || [];
-        if (k.id !== kompId || !c || c.liter !== k.liter_terakhir_ganti) return k;
+        if (k.id !== kompId || !bisaBatalServis(k)) return k;
         return {
           ...k, liter_terakhir_ganti: c.liter_sebelum, stok_komponen: c.pakai_cadangan ? (k.stok_komponen ?? 0) + 1 : k.stok_komponen,
+          ...(c.tanggal_sebelum !== undefined ? { tanggal_terakhir_ganti: c.tanggal_sebelum || undefined } : {}),
           riwayat_servis: sisanya
         };
       })

@@ -18,7 +18,7 @@ import GrafikOmzet from '@/components/GrafikOmzet';
 import KasPengeluaran from '@/components/KasPengeluaran';
 import StafKasbon from '@/components/StafKasbon';
 import MesinServis from '@/components/MesinServis';
-import { hanyaDicuci, keadaanServis, literTerjualSemua } from '@/lib/mesin';
+import { keadaanServis, literTerjualSemua, teksPerluServis } from '@/lib/mesin';
 import { ambilFotoMeter } from '@/lib/sync';
 import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
 import { calculateOrderDuration, alarmSound, formatThresholdText } from '@/lib/audioAndTimer';
@@ -803,7 +803,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             }
             perluServis.forEach(k => butir.push({
               kunci: 'servis-' + k.komp.id,
-              teks: k.status === 'lewat' ? `${k.komp.nama_komponen} waktunya ${hanyaDicuci(k.komp) ? 'dicuci' : 'diganti'}` : `${k.komp.nama_komponen} sebentar lagi ${hanyaDicuci(k.komp) ? 'dicuci' : 'diganti'}, sisa ${Math.round(k.sisa).toLocaleString('id-ID')} liter`,
+              teks: teksPerluServis(k),
               aksi: tombol('Lihat', () => bukaTabDashboard('pemeliharaan')),
             }));
             if (hasClosedShift && totalSelisihKasShift !== 0) butir.push({

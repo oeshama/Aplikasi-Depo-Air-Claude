@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { konfirmasi } from '@/lib/dialog';
 import { AppStore } from '@/lib/store';
 import { FotoMeter, PengaturanDepo, Pesanan, Produk, ShiftKasir } from '@/lib/types';
-import { KeadaanServis, MeterShift, hanyaDicuci, hitungMeterShift, keadaanServis, literPerHari, literTerjualSemua, teksHari } from '@/lib/mesin';
+import { KeadaanServis, MeterShift, batasBulan, bisaBatalServis, hanyaDicuci, hitungMeterShift, keadaanServis, literPerHari, literTerjualSemua, tambahBulan, tanggalMulai, teksHari, teksSisaWaktu } from '@/lib/mesin';
 import { ChevronDown, X } from 'lucide-react';
 
 // Isi tab "Mesin dan servis": air di tangki, servis mesin, lalu meteran air per shift.
@@ -121,10 +121,15 @@ function KartuServis({ k, liter, perHari, onBerubah }: { k: KeadaanServis; liter
   const cadangan = komp.stok_komponen ?? 0;
   const riwayat = komp.riwayat_servis || [];
   const terakhir = riwayat[0];
-  const bisaBatal = !!terakhir && terakhir.liter === komp.liter_terakhir_ganti;
+  const bisaBatal = bisaBatalServis(komp);
+  const mulai = tanggalMulai(komp);
+  const bulan = batasBulan(komp);
+  const lama = (hari: number) => hari >= 45 ? `${Math.round(hari / 30.4)} bulan` : `${Math.round(hari)} hari`;
 
   const tandai = async () => {
-    const isi = [`Hitungan ${komp.nama_komponen} mulai lagi dari 0 liter (sekarang ${angka(terpakai)} liter).`];
+    const isi = [k.waktu
+      ? `Pengingat berikutnya ${tanggal(tambahBulan(new Date().toISOString(), bulan).toISOString())}, ${bulan} bulan dari hari ini.`
+      : `Hitungan ${komp.nama_komponen} mulai lagi dari 0 liter (sekarang ${angka(terpakai)} liter).`];
     if (!cuci) isi.push(cadangan > 0 ? `Stok cadangan berkurang dari ${cadangan} menjadi ${cadangan - 1}.` : 'Stok cadangan di aplikasi sudah 0, jadi tidak dikurangi.');
     if (!(await konfirmasi({ judul: `${komp.nama_komponen} sudah ${kerja}?`, isi: isi.join('\n'), tombol: `Ya, sudah ${kerja}` }))) return;
     AppStore.catatServis(komp.id, liter, !cuci);
@@ -143,14 +148,22 @@ function KartuServis({ k, liter, perHari, onBerubah }: { k: KeadaanServis; liter
       <strong style={{ fontSize: '1rem', color: 'var(--text-main)', overflowWrap: 'anywhere' }}>{komp.nama_komponen}</strong>
       {komp.keterangan && <small>{komp.keterangan}</small>}
       <p style={{ margin: '8px 0 6px', fontSize: '0.95rem', fontWeight: 600, color: status === 'aman' ? 'var(--text-main)' : WARNA[status] }}>
-        {k.angkaAwalKebesaran ? 'Pemakaian belum terhitung' : status === 'lewat' ? `Waktunya ${kerja}${sisa < 0 ? `, sudah lewat ${angka(-sisa)} liter` : ''}` : `Sisa ${angka(sisa)} liter${perHari > 0 ? `, ${teksHari(sisa, perHari)} lagi` : ''}`}
+        {k.tanggalBelumAda ? 'Tanggal pemasangan belum dicatat'
+          : k.waktu ? (status === 'lewat' ? `Waktunya ${kerja}${sisa <= -1 ? `, sudah lewat ${lama(-sisa)}` : ''}` : `${kerja === 'dicuci' ? 'Dicuci' : 'Diganti'} ${teksSisaWaktu(sisa)}`)
+          : k.angkaAwalKebesaran ? 'Pemakaian belum terhitung' : status === 'lewat' ? `Waktunya ${kerja}${sisa < 0 ? `, sudah lewat ${angka(-sisa)} liter` : ''}` : `Sisa ${angka(sisa)} liter${perHari > 0 ? `, ${teksHari(sisa, perHari)} lagi` : ''}`}
       </p>
-      <div className="bar-servis" role="progressbar" aria-label={`Pemakaian ${komp.nama_komponen}`} aria-valuenow={persen} aria-valuemin={0} aria-valuemax={100}>
-        <div style={{ width: `${persen}%`, background: WARNA[status] }} />
-      </div>
-      <small style={{ marginTop: '4px' }}>Terpakai {angka(terpakai)} dari {angka(komp.batas_liter)} liter</small>
+      {!k.tanggalBelumAda && (
+        <div className="bar-servis" role="progressbar" aria-label={`Pemakaian ${komp.nama_komponen}`} aria-valuenow={persen} aria-valuemin={0} aria-valuemax={100}>
+          <div style={{ width: `${persen}%`, background: WARNA[status] }} />
+        </div>
+      )}
+      {k.tanggalBelumAda
+        ? <small style={{ marginTop: '4px', color: 'var(--c-amber)' }}>Diingatkan tiap {bulan} bulan. Tekan &quot;Sudah {kerja}&quot; saat memasang yang baru, atau isi tanggal pemasangan terakhir di Pengaturan Toko, bagian Operasional depo.</small>
+        : k.waktu
+          ? <small style={{ marginTop: '4px' }}>Dipasang {tanggal(mulai!)}, {kerja} tiap {bulan} bulan. Jadwal ganti {tanggal(k.jatuhTempo!)}.</small>
+          : <small style={{ marginTop: '4px' }}>Terpakai {angka(terpakai)} dari {angka(komp.batas_liter)} liter</small>}
       {k.angkaAwalKebesaran && <small style={{ color: 'var(--c-red)' }}>&quot;Liter Terakhir Diganti&quot; ({angka(komp.liter_terakhir_ganti)}) lebih besar dari total air terjual ({angka(liter)}). Perbaiki di Pengaturan Toko, bagian Operasional depo.</small>}
-      <small>{terakhir ? `Terakhir ${kerja} ${tanggal(terakhir.waktu)}` : `Tanggal terakhir ${kerja} belum tercatat`}</small>
+      {!k.waktu && <small>{terakhir ? `Terakhir ${kerja} ${tanggal(terakhir.waktu)}` : `Tanggal terakhir ${kerja} belum tercatat`}</small>}
       {!cuci && <small style={{ color: cadangan <= 0 ? 'var(--c-red)' : undefined }}>{cadangan > 0 ? `Stok cadangan ${cadangan}` : 'Stok cadangan habis'}</small>}
       {!komp.aktif && <small>Pengingatnya dimatikan di Pengaturan Toko</small>}
       {riwayat.length > 0 && (
@@ -158,7 +171,7 @@ function KartuServis({ k, liter, perHari, onBerubah }: { k: KeadaanServis; liter
           <details>
             <summary><span className="shift-nama">Riwayat ({riwayat.length})</span><ChevronDown size={18} aria-hidden="true" /></summary>
             <ul className="rincian-shift">
-              {riwayat.map(r => <li key={r.waktu}><span>{tanggal(r.waktu)}, {r.oleh}</span><strong>{angka(r.terpakai)} liter</strong></li>)}
+              {riwayat.map(r => <li key={r.waktu}><span>{tanggal(r.waktu)}, {r.oleh}</span><strong>{k.waktu ? (r.terpakai > 0 ? `dipakai ${lama(r.terpakai)}` : '') : `${angka(r.terpakai)} liter`}</strong></li>)}
             </ul>
             {bisaBatal && <button type="button" className="btn btn-secondary btn-sm" style={{ marginBottom: '10px' }} onClick={batalkan}>Batalkan catatan terakhir</button>}
           </details>
