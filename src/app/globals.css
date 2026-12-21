@@ -634,7 +634,6 @@ button.nav-kas.minus { background: rgba(239, 68, 68, 0.12); border-color: var(--
 .nav-item:hover { background: var(--w-6); }
 .nav-item:disabled { opacity: 0.5; cursor: not-allowed; }
 .nav-item[aria-current] { background: rgba(2, 132, 199, 0.16); color: var(--c-sky); font-weight: 700; }
-.nav-anak { display: none; }
 .nav-item-nama { flex: 1; min-width: 0; }
 .nav-keluar { color: var(--c-red); }
 .nav-angka {
@@ -664,7 +663,7 @@ button.nav-kas.minus { background: rgba(239, 68, 68, 0.12); border-color: var(--
 }
 
 /* Layar lebar: menu menjadi panel di sisi kiri (seperti aplikasi dashboard), konten bergeser ke kanan */
-.nav-tutup-samping, .nav-buka-samping { display: none; }
+.nav-tutup-samping { display: none; }
 @media (min-width: 1024px) {
   .app-nav {
     position: fixed; top: 0; left: 0; bottom: 0; width: 264px; margin: 0; padding: 16px 12px;
@@ -681,19 +680,36 @@ button.nav-kas.minus { background: rgba(239, 68, 68, 0.12); border-color: var(--
   .nav-panel { display: flex; flex: 1; min-height: 0; margin-top: 18px; gap: 12px; }
   /* Daftar menu bergulir sendiri di layar pendek; nama akun di bawah selalu terlihat */
   .nav-links { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 3px 6px; scrollbar-width: thin; scrollbar-color: var(--glass-border) transparent; }
-  .nav-anak { display: flex; flex-direction: column; gap: 2px; margin-left: 20px; padding-left: 10px; border-left: 1px solid var(--glass-border); }
-  .nav-anak .nav-item { min-height: 36px; padding: 6px 10px; }
-  .nav-induk[aria-current="page"] { background: transparent; color: var(--text-main); }
-  .nav-induk[aria-current="page"]:hover { background: var(--w-6); }
   .nav-item { min-height: 40px; }
   .nav-user { flex-shrink: 0; }
-  /* Tab dashboard ada di menu samping; kalau menunya disembunyikan, tab muncul lagi di halaman */
-  html:not([data-menu="tutup"]) .tab-dashboard { display: none; }
+  /* Bagian-bagian dashboard ada di menu samping (lebar maupun lajur ikon), jadi deretan tab di halaman tidak perlu */
+  .tab-bar.tab-dashboard { display: none; }
   .app-shell { padding-left: 264px; }
-  html:not([data-menu="tutup"]) .sticky-checkout { left: 264px; }
-  html[data-menu="tutup"] .app-nav { display: none; }
-  html[data-menu="tutup"] .app-shell { padding-left: 0; padding-top: 56px; }
-  html[data-menu="tutup"] .nav-buka-samping { display: inline-flex; position: fixed; top: 12px; left: 12px; z-index: 40; }
+  .sticky-checkout { left: 264px; }
+
+  /* Menu diperkecil: lajur ikon selebar 72px. Nama menu tetap terbaca pembaca layar dan muncul saat kursor diarahkan */
+  html[data-menu="tutup"] .app-nav { width: 72px; box-sizing: border-box; padding: 14px 8px; }
+  html[data-menu="tutup"] .app-shell { padding-left: 72px; }
+  html[data-menu="tutup"] .sticky-checkout { left: 72px; }
+  html[data-menu="tutup"] .nav-top { flex-direction: column; flex-wrap: nowrap; gap: 6px; }
+  html[data-menu="tutup"] .nav-brand { flex: 0 0 auto; justify-content: center; }
+  html[data-menu="tutup"] .nav-brand > span:last-child,
+  html[data-menu="tutup"] .nav-kas { display: none; }
+  html[data-menu="tutup"] .nav-actions { flex-direction: column; order: 2; }
+  html[data-menu="tutup"] .nav-actions .icon-btn { min-width: 44px; min-height: 40px; }
+  html[data-menu="tutup"] .nav-panel { margin-top: 12px; }
+  html[data-menu="tutup"] .nav-links { gap: 6px; scrollbar-width: none; }
+  html[data-menu="tutup"] .nav-judul { display: none; }
+  html[data-menu="tutup"] .nav-kelompok + .nav-kelompok { padding-top: 6px; border-top: 1px solid var(--glass-border); }
+  html[data-menu="tutup"] .nav-item { position: relative; justify-content: center; padding: 8px; min-height: 44px; }
+  html[data-menu="tutup"] .nav-item-nama,
+  html[data-menu="tutup"] .nav-akun > span:not(.nav-inisial) {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  html[data-menu="tutup"] .nav-item .nav-angka { position: absolute; top: 2px; right: 2px; min-width: 18px; height: 18px; padding: 0 5px; font-size: 0.7rem; }
+  html[data-menu="tutup"] .nav-akun { justify-content: center; padding: 6px 0; }
+  html[data-menu="tutup"] .nav-akun > svg,
+  html[data-menu="tutup"] #nav-akun-isi { display: none; }
 }
 
 /* Ikon berwarna terang (atribut stroke dari lucide) dibuat lebih gelap di tema terang */

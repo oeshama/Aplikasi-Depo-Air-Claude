@@ -51,7 +51,6 @@ export default function OwnerDashboardPage() {
   
   // Filter State, Karyawan Detail Modal & Timer Alarm State
   const { tab: activeTab, jumlah: jumlahTab } = useTabDashboard();
-  useEffect(() => () => bukaTabDashboard('overview'), []); // kembali ke dashboard selalu mulai dari Ringkasan
 
   const [periode, setPeriode] = useState<PeriodeFilter>('harian');
   const [kustomDari, setKustomDari] = useState<string>('');
@@ -695,7 +694,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       <div className="glass-card animate-fade-in" style={{ padding: '14px 18px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap' }}>
         <div>
           <h1 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-main)', display: 'flex', alignItems: 'center', gap: '10px', margin: 0 }}>
-            <LayoutDashboard size={26} color="#38bdf8" aria-hidden="true" /> {currentUser?.role === 'admin' ? 'Dashboard Admin' : 'Dashboard Owner'}
+            {(() => {
+              // Di laptop deretan tab disembunyikan, jadi judul menyebut bagian yang sedang dibuka
+              const t = TAB_DASHBOARD.find(x => x.id === activeTab);
+              const Ik = activeTab === 'overview' || !t ? LayoutDashboard : t.Ikon;
+              return <><Ik size={26} color="#38bdf8" aria-hidden="true" /> {activeTab === 'overview' || !t ? (currentUser?.role === 'admin' ? 'Dashboard Admin' : 'Dashboard Owner') : t.nama}</>;
+            })()}
           </h1>
           <p role="status" style={{ margin: '2px 0 0', fontSize: '0.85rem', color: 'var(--text-muted)' }}>{tanpaPeriode ? 'Keadaan sampai sekarang' : teksTanggalPeriode(rentang)}</p>
         </div>
@@ -764,7 +768,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         </div>
       )}
 
-      {/* Tab bagian dashboard: di layar lebar pindah ke menu samping (lihat Navbar dan .tab-dashboard) */}
+      {/* Tab bagian dashboard hanya di HP; di layar lebar bagian-bagian ini ada di menu samping (lihat Navbar) */}
       <div role="tablist" aria-label="Bagian dashboard" className="glass-card tab-bar tab-dashboard">
         {TAB_DASHBOARD.map(({ id, nama, Ikon, ketJumlah }) => {
           const jumlah = jumlahTab[id] || 0;

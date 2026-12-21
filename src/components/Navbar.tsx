@@ -3,7 +3,8 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import LogoTetes from '@/components/LogoTetes';
-import { TAB_DASHBOARD, bukaTabDashboard, useTabDashboard } from '@/lib/tabDashboard';
+import { TAB_DASHBOARD, TabDashboard, bukaTabDashboard, useTabDashboard } from '@/lib/tabDashboard';
+import { keadaanServis, literTerjualSemua } from '@/lib/mesin';
 import { TugasKasir, antaranBelumTerkirim, mintaTugasKasir, stokAirMenipis } from '@/lib/kasir';
 import KasLaciSheet from '@/components/KasLaciSheet';
 import { usePathname, useRouter } from 'next/navigation';
@@ -17,7 +18,7 @@ import NotifikasiPushTombol from '@/components/NotifikasiPushTombol';
 import NotifikasiPanel from '@/components/NotifikasiPanel';
 import { 
   ShoppingCart, Users, Package, MapPin, CreditCard, HandCoins, TrendingDown, UserPlus, Printer,
-  LayoutDashboard, Truck, LogOut, Receipt, ChevronDown, ChevronUp, LucideIcon, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen
+  LayoutDashboard, Truck, LogOut, Receipt, ChevronDown, ChevronUp, LucideIcon, Settings, Menu, X, Sun, Moon, Bell, Wallet, Map, FileText, Inbox, BookOpen, KeyRound, BarChart3, PanelLeftClose, PanelLeftOpen, History, UserCog
 } from 'lucide-react';
 import { getTheme, setTheme, Theme } from '@/lib/theme';
 
@@ -52,6 +53,7 @@ export default function Navbar() {
   const [showNotif, setShowNotif] = useState<boolean>(false);
   const [menungguSetoran, setMenungguSetoran] = useState<number>(0);
   const [berhutang, setBerhutang] = useState<number>(0);
+  const [servisPerlu, setServisPerlu] = useState<number>(0); // komponen mesin yang sudah atau hampir waktunya diservis
   const [showGantiPassword, setShowGantiPassword] = useState<boolean>(false);
   const [pesananMasukBaru, setPesananMasukBaru] = useState<number>(0);
   const [onlineAntaran, setOnlineAntaran] = useState<number>(0);
@@ -77,6 +79,10 @@ export default function Navbar() {
     setPesananMasukBaru(baru);
     setOnlineAntaran(antaran);
     setBerhutang(AppStore.getKontak().filter(k => (k.hutang_saat_ini || 0) > 0).length);
+    if (peranNotif === 'owner' || peranNotif === 'admin') {
+      setServisPerlu(keadaanServis(AppStore.getPengaturan().komponen_servis_list, literTerjualSemua(AppStore.getPesanan(), AppStore.getProduk()))
+        .filter(k => k.komp.aktif && k.status !== 'aman').length);
+    }
     setTampilPesananMasuk(!!AppStore.getPengaturan().pesan_online_aktif || AppStore.getPesananMasuk().length > 0);
     setMenungguSetoran(AppStore.getSetoranOwner().filter(s => s.status === 'menunggu').length + AppStore.getUangPegangan().filter(x => x.jenis === 'kembali' && x.status === 'menunggu').length);
   };
@@ -95,6 +101,7 @@ export default function Navbar() {
   }, [menuTersembunyi]);
   const ubahMenuSamping = (sembunyi: boolean) => {
     setMenuTersembunyi(sembunyi);
+    if (sembunyi) setAkunOpen(false);
     try { localStorage.setItem('depo_menu_tersembunyi', sembunyi ? '1' : '0'); } catch { /* abaikan */ }
   };
 
@@ -105,9 +112,11 @@ export default function Navbar() {
     return () => window.removeEventListener('depo_theme_updated', onTheme);
   }, []);
 
-  // Menu HP menutup sendiri setelah pindah halaman
+  // Menu HP menutup sendiri setelah pindah halaman.
+  // Di luar dashboard, bagian dashboard kembali ke Ringkasan; menu yang membuka bagian lain mengaturnya tepat sebelum pindah.
   useEffect(() => {
     setMenuOpen(false);
+    if (pathname !== DASHBOARD) bukaTabDashboard('overview');
   }, [pathname]);
 
   useEffect(() => {
@@ -231,7 +240,15 @@ export default function Navbar() {
     if (pathname !== '/kasir') router.push('/kasir');
   };
 
-  type ItemMenu = { href: string; tugas?: TugasKasir; nama: string; Ikon: LucideIcon; jumlah?: number; ketJumlah?: string };
+  // bagian: membuka bagian tertentu di halaman dashboard
+  type ItemMenu = { href: string; tugas?: TugasKasir; bagian?: TabDashboard; nama: string; Ikon: LucideIcon; jumlah?: number; ketJumlah?: string };
+  const bagian = (id: TabDashboard, nama?: string, Ikon?: LucideIcon, jumlah?: number, ketJumlah?: string): ItemMenu => {
+    const t = TAB_DASHBOARD.find(x => x.id === id)!;
+    return { href: DASHBOARD, bagian: id, nama: nama || t.nama, Ikon: Ikon || t.Ikon, jumlah, ketJumlah: ketJumlah || t.ketJumlah };
+  };
+  const dasbor = (nama: string) => bagian('overview', nama, LayoutDashboard, pathname === DASHBOARD ? tabDashboard.jumlah.overview : 0);
+  const mesin = bagian('pemeliharaan', undefined, undefined, servisPerlu);
+  const riwayat = bagian('riwayat', 'Riwayat transaksi', History);
   const online: ItemMenu = { href: '/kasir/pesanan-masuk', nama: 'Pesanan Online', Ikon: Inbox, jumlah: pesananMasukBaru, ketJumlah: 'pesanan online baru' };
   const peta: ItemMenu = { href: '/peta', nama: 'Peta Pelanggan', Ikon: Map };
   const pelanggan: ItemMenu = { href: '/admin/kontak', nama: 'Pelanggan & Reseller', Ikon: Users, jumlah: berhutang, ketJumlah: 'pelanggan berhutang' };
@@ -262,38 +279,39 @@ export default function Navbar() {
 
   // Menu tiap peran. Owner dan kasir menunya cukup panjang untuk dikelompokkan.
   const menu: { judul?: string; isi: ItemMenu[] }[] =
-    role === 'owner' && layarKasir ? [{ isi: [{ href: '/owner/dashboard', nama: 'Dashboard Owner', Ikon: LayoutDashboard }] }, ...menuKasir]
+    role === 'owner' && layarKasir ? [{ isi: [dasbor('Dashboard Owner')] }, ...menuKasir]
     : role === 'owner' ? [
-      { isi: [{ href: '/owner/dashboard', nama: 'Dashboard Owner', Ikon: LayoutDashboard }] },
-      { judul: 'Penjualan dan uang', isi: [
+      { isi: [dasbor('Dashboard Owner')] },
+      { judul: 'Keuangan', isi: [
         { href: '/owner/keuangan', nama: 'Keuangan Owner', Ikon: Wallet, jumlah: menungguSetoran, ketJumlah: 'setoran menunggu' },
+        bagian('keuangan'),
         ...(tampilPesananMasuk ? [online] : []),
         { href: '/owner/laporan', nama: 'Laporan PDF', Ikon: FileText },
       ] },
       { judul: 'Pelanggan', isi: [pelanggan, peta] },
       { judul: 'Toko', isi: [
+        bagian('karyawan_piutang', undefined, UserCog),
+        mesin,
         { href: '/admin/produk', nama: 'Produk & Harga', Ikon: Package },
         { href: '/admin/zona', nama: 'Zona Ongkir', Ikon: MapPin },
         { href: '/admin/pengaturan', nama: 'Pengaturan Toko', Ikon: Settings },
         panduan,
       ] },
+      { judul: 'Riwayat', isi: [riwayat] },
     ]
-    : role === 'admin' ? [{ isi: [{ href: '/owner/dashboard', nama: 'Dashboard Admin', Ikon: LayoutDashboard }, pelanggan, peta, rekap, panduan] }]
+    : role === 'admin' ? [
+      { isi: [dasbor('Dashboard Admin')] },
+      { judul: 'Keuangan', isi: [bagian('keuangan'), rekap] },
+      { judul: 'Pelanggan', isi: [pelanggan, peta] },
+      { judul: 'Toko', isi: [bagian('karyawan_piutang', undefined, UserCog), mesin, panduan] },
+      { judul: 'Riwayat', isi: [riwayat] },
+    ]
     : role === 'pengantar' ? [{ isi: [{ href: '/pengantar', nama: 'Antaran Lapangan', Ikon: Truck, jumlah: onlineAntaran, ketJumlah: 'pesanan online untuk diantar' }, rekap, panduan] }]
     : role === 'kasir' ? menuKasir
     : [{ isi: [panduan] }];
 
   return (
     <>
-    <button
-      type="button"
-      className="icon-btn nav-buka-samping no-print"
-      aria-label={angkaMenuKasir > 0 ? `Tampilkan menu samping, ${angkaMenuKasir} perlu dilihat` : 'Tampilkan menu samping'}
-      onClick={() => ubahMenuSamping(false)}
-    >
-      <PanelLeftOpen size={20} aria-hidden="true" />
-      {angkaMenuKasir > 0 && <span aria-hidden="true" className="nav-angka nav-angka-lonceng">{angkaMenuKasir}</span>}
-    </button>
     <nav className="glass-card app-nav no-print" aria-label="Menu utama">
       <div className="nav-top">
         <Link href="/" className="nav-brand">
@@ -335,10 +353,12 @@ export default function Navbar() {
           <button
             type="button"
             className="icon-btn nav-tutup-samping"
-            aria-label="Sembunyikan menu samping"
-            onClick={() => ubahMenuSamping(true)}
+            aria-label={menuTersembunyi ? 'Lebarkan menu samping' : 'Perkecil menu samping'}
+            title={menuTersembunyi ? 'Lebarkan menu' : 'Perkecil menu'}
+            aria-expanded={!menuTersembunyi}
+            onClick={() => ubahMenuSamping(!menuTersembunyi)}
           >
-            <PanelLeftClose size={20} aria-hidden="true" />
+            {menuTersembunyi ? <PanelLeftOpen size={20} aria-hidden="true" /> : <PanelLeftClose size={20} aria-hidden="true" />}
           </button>
 
           <button
@@ -371,41 +391,30 @@ export default function Navbar() {
           {menu.map((kelompok, i) => (
             <div key={i} className="nav-kelompok" role="group" aria-label={kelompok.judul}>
               {kelompok.judul && <div className="nav-judul" aria-hidden="true">{kelompok.judul}</div>}
-              {kelompok.isi.map(({ href, tugas: t, nama, Ikon, jumlah, ketJumlah }) => t ? (
-                <button key={href} type="button" className="nav-item" aria-haspopup="dialog" onClick={() => bukaTugas(t)}>
+              {kelompok.isi.map(({ href, tugas: t, bagian: b, nama, Ikon, jumlah, ketJumlah }) => t ? (
+                <button key={href} type="button" className="nav-item" title={nama} aria-haspopup="dialog" onClick={() => bukaTugas(t)}>
                   <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
                   {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
                 </button>
               ) : (
-                <React.Fragment key={href}>
-                  <Link href={href} className={`nav-item ${href === DASHBOARD ? 'nav-induk' : ''}`} aria-current={pathname === href ? 'page' : undefined}
-                    onClick={href === DASHBOARD ? () => bukaTabDashboard('overview') : undefined}>
-                    <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
-                    {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
-                  </Link>
-                  {/* Anak menu dashboard, hanya di layar lebar dan saat dashboard terbuka. Di HP tetap memakai tab di halamannya. */}
-                  {href === DASHBOARD && pathname === href && (
-                    <div className="nav-anak" role="group" aria-label="Bagian dashboard">
-                      {TAB_DASHBOARD.map(t => {
-                        const n = tabDashboard.jumlah[t.id] || 0;
-                        return (
-                          <button key={t.id} type="button" className="nav-item" aria-current={tabDashboard.tab === t.id ? 'true' : undefined}
-                            onClick={() => { bukaTabDashboard(t.id); window.scrollTo(0, 0); }}>
-                            <span className="nav-item-nama">{t.nama}</span>
-                            {n > 0 && <span className="nav-angka" aria-label={`${n} ${t.ketJumlah}`}>{n}</span>}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  )}
-                </React.Fragment>
+                <Link key={b || href} href={href} className="nav-item" title={nama}
+                  aria-current={b ? (pathname === DASHBOARD && tabDashboard.tab === b ? 'page' : undefined) : pathname === href ? 'page' : undefined}
+                  onClick={b ? () => { bukaTabDashboard(b); setMenuOpen(false); window.scrollTo(0, 0); } : undefined}>
+                  <Ikon size={18} aria-hidden="true" /> <span className="nav-item-nama">{nama}</span>
+                  {!!jumlah && <span className="nav-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
+                </Link>
               ))}
             </div>
           ))}
         </div>
 
         <div className="nav-user">
-          <button type="button" className="nav-akun" aria-expanded={akunOpen} aria-controls="nav-akun-isi" onClick={() => setAkunOpen(o => !o)}>
+          <button type="button" className="nav-akun" aria-expanded={akunOpen} aria-controls="nav-akun-isi" title={currentUser?.nama}
+            onClick={() => {
+              // Di lajur ikon pilihan akun tidak muat, jadi menu dilebarkan dulu
+              if (menuTersembunyi && window.matchMedia('(min-width: 1024px)').matches) { ubahMenuSamping(false); setAkunOpen(true); return; }
+              setAkunOpen(o => !o);
+            }}>
             <span className="nav-inisial" aria-hidden="true">{(currentUser?.nama || '?').trim().charAt(0).toUpperCase()}</span>
             <span style={{ flex: 1, minWidth: 0 }}>
               <span className="nav-akun-nama">{currentUser?.nama}</span>

@@ -73,7 +73,7 @@ export const TOPIK: Topik[] = [
     langkah: [
       'Bar atas menampilkan nama depo, status sambungan di bawahnya ("Tersinkron", "Mengirim ..." atau "Offline"), dan untuk kasir yang sudah membuka shift, tulisan "Kas di tangan". Tekan untuk melihat rinciannya. Kalau merah dan minus, ada catatan uang yang perlu diperiksa.',
       'Lonceng (untuk owner dan admin) memuat semua pemberitahuan dan permintaan persetujuan. Tekan untuk membuka daftarnya. Angka merah di lonceng dan di menu artinya ada yang perlu Anda kerjakan.',
-      'Menu berisi halaman yang boleh dibuka sesuai peran Anda. Di layar lebar (laptop atau tablet besar) menu ada di sisi kiri dan bisa disembunyikan dengan tombol panel di pojok atas menu; untuk memunculkannya lagi tekan tombol panel di kiri atas. Di HP, menu dibuka lewat tombol tiga garis. Angka merah di tombol itu artinya ada yang perlu dilihat di dalam menu.',
+      'Menu berisi halaman yang boleh dibuka sesuai peran Anda. Di layar lebar (laptop atau tablet besar) menu ada di sisi kiri dan bisa diperkecil menjadi deretan ikon dengan tombol panel di pojok atas menu. Arahkan kursor ke ikon untuk melihat namanya; tekan tombol panel lagi untuk melebarkannya. Di HP, menu dibuka lewat tombol tiga garis. Angka merah di tombol itu artinya ada yang perlu dilihat di dalam menu.',
       'Tekan nama Anda di bagian bawah menu untuk membuka pilihan akun: "Mode gelap", notifikasi HP, "Ganti password", dan "Keluar".',
       'Tombol Kembali di HP menutup menu, lembar, atau formulir yang sedang terbuka, tidak langsung pindah halaman.',
     ],
@@ -622,7 +622,7 @@ export const TOPIK: Topik[] = [
       'Empat angka utama: Omzet, Laba bersih, Uang tunai bersih, dan Sisa air baku. Omzet dan laba dibandingkan dengan periode sebelumnya sampai waktu yang sama, misalnya hari ini jam 10 dibandingkan dengan kemarin sampai jam 10.',
       'Di bawahnya ada target omzet, galon, dan liter, lalu grafik omzet. Tekan salah satu batang grafik untuk melihat angkanya.',
       'Kotak "Antaran belum terkirim" menampilkan 5 antaran yang paling lama menunggu. Tekan "Tampilkan lainnya" untuk semuanya. Di sini Anda bisa mengganti pengantar, menunda, atau mematikan alarm.',
-      'Dashboard terbagi lima bagian. Di laptop, pilih bagiannya di menu samping, di bawah "Dashboard Owner". Di HP, pilih lewat deretan tab di bagian atas halaman.',
+      'Dashboard terbagi lima bagian, dan semuanya ada di menu: "Dashboard Owner" untuk Ringkasan, "Kas dan pengeluaran" di kelompok Keuangan, "Staf" serta "Mesin dan servis" di kelompok Toko, dan "Riwayat transaksi" di kelompok Riwayat paling bawah. Di HP, bagian-bagian ini juga bisa dipilih lewat deretan tab di atas halaman dashboard.',
       'Tab "Ringkasan": kondisi usaha sekali pandang. Tab "Kas dan pengeluaran": laba bersih, uang keluar per jenis, tunai masuk, shift kasir, dan daftar pengeluaran. Tab "Staf": yang perlu dibayar ke staf dan piutang staf (kasbon). Tab "Mesin dan servis": meteran dan jadwal servis. Tab "Riwayat": daftar transaksi dan audit shift.',
     ],
     tips: ['Untuk "Pilih tanggal", targetnya dihitung dari target harian dikali jumlah hari yang dipilih. Pilihan "Semua" tidak memakai target.',
