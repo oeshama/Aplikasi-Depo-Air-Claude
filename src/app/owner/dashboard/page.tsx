@@ -50,7 +50,7 @@ export default function OwnerDashboardPage() {
   const [activeExpenseReceipt, setActiveExpenseReceipt] = useState<Pengeluaran | null>(null);
   
   // Filter State, Karyawan Detail Modal & Timer Alarm State
-  const { tab: activeTab, jumlah: jumlahTab } = useTabDashboard();
+  const { tab: activeTab } = useTabDashboard();
 
   const [periode, setPeriode] = useState<PeriodeFilter>('harian');
   const [kustomDari, setKustomDari] = useState<string>('');
@@ -768,19 +768,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
         </div>
       )}
 
-      {/* Tab bagian dashboard hanya di HP; di layar lebar bagian-bagian ini ada di menu samping (lihat Navbar) */}
-      <div role="tablist" aria-label="Bagian dashboard" className="glass-card tab-bar tab-dashboard">
-        {TAB_DASHBOARD.map(({ id, nama, Ikon, ketJumlah }) => {
-          const jumlah = jumlahTab[id] || 0;
-          return (
-            <button key={id} type="button" role="tab" aria-selected={activeTab === id} className="tab-tombol" onClick={() => bukaTabDashboard(id)}>
-              <Ikon size={18} aria-hidden="true" /> {nama}
-              {jumlah > 0 && <span className="tab-angka" aria-label={`${jumlah} ${ketJumlah}`}>{jumlah}</span>}
-            </button>
-          );
-        })}
-      </div>
-
+      {/* Bagian dashboard dipilih lewat menu (lihat Navbar); judul di atas menyebut bagian yang terbuka */}
       {/* TAB CONTENT 1: RINGKASAN */}
       {activeTab === 'overview' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>

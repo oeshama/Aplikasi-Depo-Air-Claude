@@ -622,7 +622,7 @@ export const TOPIK: Topik[] = [
       'Empat angka utama: Omzet, Laba bersih, Uang tunai bersih, dan Sisa air baku. Omzet dan laba dibandingkan dengan periode sebelumnya sampai waktu yang sama, misalnya hari ini jam 10 dibandingkan dengan kemarin sampai jam 10.',
       'Di bawahnya ada target omzet, galon, dan liter, lalu grafik omzet. Tekan salah satu batang grafik untuk melihat angkanya.',
       'Kotak "Antaran belum terkirim" menampilkan 5 antaran yang paling lama menunggu. Tekan "Tampilkan lainnya" untuk semuanya. Di sini Anda bisa mengganti pengantar, menunda, atau mematikan alarm.',
-      'Dashboard terbagi lima bagian, dan semuanya ada di menu: "Dashboard Owner" untuk Ringkasan, "Kas dan pengeluaran" di kelompok Keuangan, "Staf" serta "Mesin dan servis" di kelompok Toko, dan "Riwayat transaksi" di kelompok Riwayat paling bawah. Di HP, bagian-bagian ini juga bisa dipilih lewat deretan tab di atas halaman dashboard.',
+      'Dashboard terbagi lima bagian, dan semuanya ada di menu: "Dashboard Owner" untuk Ringkasan, "Kas dan pengeluaran" di kelompok Keuangan, "Staf" serta "Mesin dan servis" di kelompok Toko, dan "Riwayat transaksi" di kelompok Riwayat paling bawah. Di HP, buka lewat tombol tiga garis di kanan atas.',
       'Tab "Ringkasan": kondisi usaha sekali pandang. Tab "Kas dan pengeluaran": laba bersih, uang keluar per jenis, tunai masuk, shift kasir, dan daftar pengeluaran. Tab "Staf": yang perlu dibayar ke staf dan piutang staf (kasbon). Tab "Mesin dan servis": meteran dan jadwal servis. Tab "Riwayat": daftar transaksi dan audit shift.',
     ],
     tips: ['Untuk "Pilih tanggal", targetnya dihitung dari target harian dikali jumlah hari yang dipilih. Pilihan "Semua" tidak memakai target.',

@@ -275,7 +275,10 @@ export default function Navbar() {
       tugas('cetak_ulang', 'Cetak ulang struk terakhir', Printer), panduan,
     ] },
   ];
-  const angkaMenuKasir = layarKasir ? perluDiantar + kurirBawaUang + pesananMasukBaru : 0;
+  // Angka merah di tombol menu HP: hal yang perlu ditindaklanjuti di dalam menu
+  const angkaMenuKasir = layarKasir ? perluDiantar + kurirBawaUang + pesananMasukBaru
+    : role === 'owner' ? servisPerlu + menungguSetoran + (tampilPesananMasuk ? pesananMasukBaru : 0)
+    : role === 'admin' ? servisPerlu : 0;
 
   // Menu tiap peran. Owner dan kasir menunya cukup panjang untuk dikelompokkan.
   const menu: { judul?: string; isi: ItemMenu[] }[] =

@@ -682,8 +682,6 @@ button.nav-kas.minus { background: rgba(239, 68, 68, 0.12); border-color: var(--
   .nav-links { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -6px; padding: 3px 6px; scrollbar-width: thin; scrollbar-color: var(--glass-border) transparent; }
   .nav-item { min-height: 40px; }
   .nav-user { flex-shrink: 0; }
-  /* Bagian-bagian dashboard ada di menu samping (lebar maupun lajur ikon), jadi deretan tab di halaman tidak perlu */
-  .tab-bar.tab-dashboard { display: none; }
   .app-shell { padding-left: 264px; }
   .sticky-checkout { left: 264px; }
 
