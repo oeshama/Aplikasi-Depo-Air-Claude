@@ -5,8 +5,34 @@ import { useRouter } from 'next/navigation';
 import { AppStore } from '@/lib/store';
 import { namaCetak } from '@/lib/cetak';
 import { UserRole, UserApp } from '@/lib/types';
-import { AUTH_AKTIF, masukDenganAkun, DOMAIN_LOGIN } from '@/lib/auth';
-import { Droplets, User, ArrowRight, KeyRound } from 'lucide-react';
+import { AUTH_AKTIF, masukDenganAkun } from '@/lib/auth';
+import LogoTetes from '@/components/LogoTetes';
+import { Eye, EyeOff } from 'lucide-react';
+
+// Kolom password dengan tombol mata untuk melihat isinya (memudahkan memeriksa salah ketik di HP)
+function IsianSandi({ id, value, onChange, autoComplete, placeholder }: { id: string; value: string; onChange: (v: string) => void; autoComplete?: string; placeholder: string }) {
+  const [lihat, setLihat] = useState(false);
+  return (
+    <div className="isian-sandi">
+      <input
+        id={id}
+        type={lihat ? 'text' : 'password'}
+        className="form-input"
+        autoComplete={autoComplete}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder={placeholder}
+        required
+      />
+      <button type="button" aria-label={lihat ? 'Sembunyikan password' : 'Tampilkan password'} aria-pressed={lihat} onClick={() => setLihat(!lihat)}>
+        {lihat ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+      </button>
+    </div>
+  );
+}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -18,7 +44,25 @@ export default function LoginPage() {
   const [customUsername, setCustomUsername] = useState('');
   const [isCustomMode, setIsCustomMode] = useState(false);
   const [password, setPassword] = useState('');
-  const [pengaturan, setPengaturan] = useState(AppStore.getPengaturan());
+  const [pengaturan] = useState(AppStore.getPengaturan());
+  // HP atau laptop yang belum pernah dipakai belum punya data toko. Nama depo diambil dari ringkasan toko
+  // yang juga dipakai halaman pesan pelanggan, supaya tidak tampil nama contoh.
+  const [adaDataToko] = useState<boolean>(() => { try { return !!localStorage.getItem('depo_pengaturan'); } catch { return false; } });
+  const [namaDepo, setNamaDepo] = useState<string>(() => {
+    if (adaDataToko) return namaCetak(pengaturan);
+    try { return localStorage.getItem('depo_nama_login') || ''; } catch { return ''; }
+  });
+  useEffect(() => {
+    if (adaDataToko) return;
+    fetch('/api/etalase', { cache: 'no-store' })
+      .then(r => r.json())
+      .then((e: { nama?: string }) => {
+        if (!e?.nama) return;
+        setNamaDepo(e.nama);
+        try { localStorage.setItem('depo_nama_login', e.nama); } catch { /* abaikan */ }
+      })
+      .catch(() => { /* tanpa internet: tetap memakai tulisan umum */ });
+  }, [adaDataToko]);
 
   // Sesi login habis (12 jam): jelaskan kenapa diminta login lagi
   const [sesiBerakhir] = useState<boolean>(() => {
@@ -110,24 +154,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ display: 'flex', minHeight: '85vh', alignItems: 'center', justifyContent: 'center', padding: '20px' }}>
-      <div className="glass-card animate-fade-in" style={{ width: '100%', maxWidth: '440px', padding: '36px' }}>
-        <div style={{ textAlign: 'center', marginBottom: '28px' }}>
-          <div style={{
-            width: '72px', height: '72px', borderRadius: '20px',
-            background: 'linear-gradient(135deg, var(--c-primary) 0%, var(--c-sky) 100%)',
-            display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-            marginBottom: '16px', boxShadow: '0 8px 24px rgba(2, 132, 199, 0.4)',
-            overflow: 'hidden', padding: pengaturan.logo_url ? '6px' : '0'
-          }}>
-            {pengaturan.logo_url ? (
-              <img src={pengaturan.logo_url} alt={pengaturan.nama_depo} style={{ width: '100%', height: '100%', objectFit: 'contain' }} />
-            ) : (
-              <Droplets size={40} color="#ffffff" />
-            )}
-          </div>
-          <h1 style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--text-main)' }}>{namaCetak(pengaturan)}</h1>
-          <p style={{ color: 'var(--text-muted)', fontSize: '0.95rem', marginTop: '4px' }}>{pengaturan.tagline}</p>
+    <div className="halaman-login">
+      <div className="glass-card animate-fade-in kartu-login">
+        <div className="kepala-login">
+          <span className="logo-login"><LogoTetes /></span>
+          <h1>{namaDepo || 'Aplikasi Depo Air'}</h1>
+          {adaDataToko && pengaturan.tagline && <p>{pengaturan.tagline}</p>}
         </div>
 
         {sesiBerakhir && (
@@ -140,111 +172,75 @@ export default function LoginPage() {
         )}
 
         {AUTH_AKTIF ? (
-          <form onSubmit={handleLoginAkun}>
-            <div className="form-group" style={{ marginBottom: '16px' }}>
-              <label className="form-label" htmlFor="login-akun">
-                <User size={14} style={{ display: 'inline', marginRight: '4px' }} aria-hidden="true" /> Email atau nama pengguna
-              </label>
+          <form onSubmit={handleLoginAkun} noValidate>
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-akun">Nama pengguna atau email</label>
               <input
                 id="login-akun"
                 type="text"
                 className="form-input"
                 autoComplete="username"
                 autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                autoFocus
                 value={masukan}
                 onChange={(e) => setMasukan(e.target.value)}
-                placeholder="nama@email.com atau nama pengguna"
+                placeholder="Contoh: andi"
+                aria-describedby="petunjuk-akun"
                 required
               />
-              <div style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginTop: '4px' }}>
-                Tanpa email? Cukup ketik nama pengguna dari owner. Aplikasi menambahkan @{DOMAIN_LOGIN} sendiri.
-              </div>
+              <p id="petunjuk-akun" className="petunjuk-login">Ketik nama pengguna yang diberikan owner.</p>
             </div>
-            <div className="form-group" style={{ marginBottom: '20px' }}>
-              <label className="form-label" htmlFor="login-password-input">
-                <KeyRound size={14} style={{ display: 'inline', marginRight: '4px' }} aria-hidden="true" /> Password
-              </label>
-              <input
-                id="login-password-input"
-                type="password"
-                className="form-input"
-                autoComplete="current-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Masukkan password"
-                required
-              />
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-password-input">Password</label>
+              <IsianSandi id="login-password-input" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Masukkan password" />
             </div>
-            {galat && <p role="alert" style={{ color: 'var(--c-red)', fontWeight: 600, margin: '0 0 10px' }}>{galat}</p>}
-            <button type="submit" disabled={sibuk} className="btn btn-primary" style={{ width: '100%', marginTop: '8px', padding: '14px', fontWeight: 800 }}>
-              {sibuk ? 'MEMERIKSA...' : 'MASUK KE SISTEM'} <ArrowRight size={18} aria-hidden="true" />
+            {galat && <p role="alert" className="galat-login">{galat}</p>}
+            <button type="submit" disabled={sibuk} className="btn btn-primary btn-lg tombol-login">
+              {sibuk ? 'Memeriksa...' : 'Masuk'}
             </button>
           </form>
         ) : (
-        <form onSubmit={handleLogin}>
-          {/* User / Karyawan Selection */}
-          <div className="form-group" style={{ marginBottom: '16px' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '6px' }}>
-              <label className="form-label" style={{ margin: 0 }}>
-                <User size={14} style={{ display: 'inline', marginRight: '4px' }} /> Nama User / Karyawan
-              </label>
-              <button
-                type="button"
-                onClick={() => setIsCustomMode(!isCustomMode)}
-                style={{ background: 'none', border: 'none', color: 'var(--c-sky)', fontSize: '0.75rem', cursor: 'pointer', textDecoration: 'underline' }}
-              >
-                {isCustomMode ? 'Pilih dari Daftar' : 'Ketik Manual'}
-              </button>
+          <form onSubmit={handleLogin} noValidate>
+            <div className="form-group">
+              <div className="baris-label-login">
+                <label className="form-label" htmlFor="login-nama">Nama karyawan</label>
+                <button type="button" className="tautan-login" onClick={() => setIsCustomMode(!isCustomMode)}>
+                  {isCustomMode ? 'Pilih dari daftar' : 'Ketik nama'}
+                </button>
+              </div>
+              {!isCustomMode ? (
+                <select id="login-nama" className="form-input" value={selectedUsername} onChange={(e) => setSelectedUsername(e.target.value)}>
+                  {availableUsers.map(u => (
+                    <option key={u.id} value={u.username}>{u.nama} ({u.role})</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  id="login-nama"
+                  type="text"
+                  className="form-input"
+                  autoComplete="username"
+                  autoCapitalize="none"
+                  autoFocus
+                  value={customUsername}
+                  onChange={(e) => setCustomUsername(e.target.value)}
+                  placeholder="Ketik nama karyawan"
+                  required
+                />
+              )}
             </div>
-
-            {!isCustomMode ? (
-              <select
-                className="form-input"
-                value={selectedUsername}
-                onChange={(e) => setSelectedUsername(e.target.value)}
-                style={{ fontSize: '0.95rem', fontWeight: 600, backgroundColor: 'var(--surface-input)', color: 'var(--text-main)' }}
-              >
-                {availableUsers.map(u => (
-                  <option key={u.id} value={u.username}>
-                    {u.nama} ({u.role.toUpperCase()})
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <input 
-                type="text" 
-                className="form-input"
-                value={customUsername}
-                onChange={(e) => setCustomUsername(e.target.value)}
-                placeholder="Ketik Nama User / Karyawan"
-                required
-              />
-            )}
-          </div>
-
-          {/* Password Field */}
-          <div className="form-group" style={{ marginBottom: '20px' }}>
-            <label className="form-label">
-              <KeyRound size={14} style={{ display: 'inline', marginRight: '4px' }} /> Password / PIN
-            </label>
-            <input 
-              id="login-password-input"
-              type="password" 
-              className="form-input"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Masukkan Password / PIN"
-              required
-            />
-          </div>
-
-          <button type="submit" className="btn btn-primary" style={{ width: '100%', marginTop: '8px', padding: '14px', fontWeight: 800 }}>
-            MASUK KE SISTEM <ArrowRight size={18} />
-          </button>
-        </form>
+            <div className="form-group">
+              <label className="form-label" htmlFor="login-password-input">Password / PIN</label>
+              <IsianSandi id="login-password-input" value={password} onChange={setPassword} autoComplete="current-password" placeholder="Masukkan password / PIN" />
+            </div>
+            <button type="submit" className="btn btn-primary btn-lg tombol-login">Masuk</button>
+          </form>
         )}
+
+        <p className="lupa-login">Lupa password? Minta owner menggantinya.</p>
       </div>
     </div>
   );
 }
-

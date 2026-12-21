@@ -387,6 +387,29 @@ option { background: var(--surface-solid); color: var(--text-main); }
 }
 .page-stack.has-sticky { padding-bottom: 110px; }
 
+/* Halaman login: kartu tepat di tengah layar */
+.halaman-login { min-height: 100vh; min-height: 100dvh; display: flex; align-items: center; justify-content: center; padding: 24px 16px; }
+.kartu-login { width: 100%; max-width: 400px; padding: 32px 28px; }
+.kepala-login { text-align: center; margin-bottom: 24px; }
+.logo-login { display: inline-block; width: 64px; height: 64px; border-radius: 16px; overflow: hidden; margin-bottom: 14px; box-shadow: 0 8px 22px rgba(2, 132, 199, 0.35); }
+.logo-login svg { display: block; }
+.kepala-login h1 { font-size: 1.5rem; font-weight: 800; line-height: 1.25; color: var(--text-main); text-wrap: balance; }
+.kepala-login p { margin-top: 4px; font-size: 0.95rem; color: var(--text-muted); }
+.kartu-login .form-group { margin-bottom: 16px; }
+.petunjuk-login { margin: 6px 0 0; font-size: 0.85rem; color: var(--text-muted); }
+.baris-label-login { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.baris-label-login .form-label { margin: 0; }
+.tautan-login { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--c-sky); font: inherit; font-size: 0.85rem; font-weight: 600; text-decoration: underline; cursor: pointer; }
+.isian-sandi { position: relative; }
+.isian-sandi .form-input { padding-right: 52px; }
+.isian-sandi input::-ms-reveal { display: none; }
+.isian-sandi button { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 44px; height: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; background: transparent; color: var(--text-muted); cursor: pointer; }
+.isian-sandi button:hover { background: var(--w-6); color: var(--text-main); }
+.galat-login { margin: 0 0 12px; color: var(--c-red); font-weight: 600; }
+.tombol-login { width: 100%; margin-top: 8px; }
+.lupa-login { margin: 18px 0 0; text-align: center; font-size: 0.85rem; color: var(--text-muted); }
+@media (max-width: 400px) { .kartu-login { padding: 28px 20px; } }
+
 /* Kasir: garis peringatan, hanya tampil kalau ada yang mendesak */
 .garis-peringatan { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 48px; padding: 10px 14px; border: 1px solid var(--c-red); border-radius: 12px; background: rgba(239, 68, 68, 0.12); color: var(--c-red); font: inherit; font-size: 0.95rem; font-weight: 600; text-align: left; cursor: pointer; }
 @media (min-width: 1024px) { .halaman-kasir { padding-top: 16px; } }

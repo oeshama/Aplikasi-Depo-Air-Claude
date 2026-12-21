@@ -131,7 +131,7 @@ export default function ClientShell({ children }: { children: React.ReactNode })
         Menyinkronkan data...
       </div>
     );
-  } else if (allowed && publik) {
+  } else if (allowed && (publik || pathname === '/login')) {
     content = <main id="konten-utama" tabIndex={-1} style={{ outline: 'none' }}>{children}</main>;
   } else if (allowed) {
     content = (

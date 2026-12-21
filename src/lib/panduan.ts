@@ -50,13 +50,14 @@ export const TOPIK: Topik[] = [
     ringkas: 'Cara membuka aplikasi, masuk, dan keluar dengan aman.',
     langkah: AUTH_AKTIF ? [
       'Buka alamat aplikasi di HP atau komputer. Disarankan memakai Chrome.',
-      'Isi "Email atau nama pengguna". Kalau Anda tidak punya email, ketik nama pengguna yang diberikan owner, tanpa tambahan apa pun.',
-      'Isi "Password", lalu tekan "Masuk ke sistem". Masuk butuh internet.',
+      'Isi "Nama pengguna atau email". Kalau Anda tidak punya email, ketik nama pengguna yang diberikan owner, tanpa tambahan apa pun.',
+      'Isi "Password", lalu tekan "Masuk". Masuk butuh internet.',
+      'Tekan ikon mata di ujung kolom password untuk melihat apa yang Anda ketik. Tekan lagi untuk menyembunyikannya.',
       'Untuk keluar, buka menu (tombol tiga garis di HP), tekan nama Anda di bagian bawah menu, lalu tekan "Keluar".',
     ] : [
       'Buka alamat aplikasi di HP atau komputer. Disarankan memakai Chrome.',
-      'Pilih atau ketik nama Anda di kolom "Nama User / Karyawan".',
-      'Isi "Password / PIN", lalu tekan tombol masuk.',
+      'Pilih atau ketik nama Anda di kolom "Nama karyawan".',
+      'Isi "Password / PIN", lalu tekan "Masuk". Ikon mata di ujung kolom untuk melihat apa yang Anda ketik.',
       'Untuk keluar, buka menu (tombol tiga garis di HP), tekan nama Anda di bagian bawah menu, lalu tekan "Keluar".',
     ],
     tips: [
