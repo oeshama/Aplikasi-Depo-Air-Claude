@@ -12,12 +12,13 @@ import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import KartuTarget from '@/components/KartuTarget';
 import { rentangTerakhirSelesai } from '@/lib/laporan';
 import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, JenisTarget } from '@/lib/target';
-import { PeriodeFilter, dalamRentang, dasarTarget, deretOmzet, labelPeriode, rentangPembanding, rentangPeriode, teksTanggalPeriode } from '@/lib/periode';
+import { PeriodeFilter, dalamRentang, dasarTarget, deretMasukKeluar, deretOmzet, labelPeriode, rentangPembanding, rentangPeriode, teksTanggalPeriode } from '@/lib/periode';
 import PilihPeriode from '@/components/PilihPeriode';
 import GrafikOmzet from '@/components/GrafikOmzet';
 import KasPengeluaran from '@/components/KasPengeluaran';
 import StafKasbon from '@/components/StafKasbon';
 import MesinServis from '@/components/MesinServis';
+import GrafikMasukKeluar from '@/components/GrafikMasukKeluar';
 import { keadaanServis, literTerjualSemua, teksPerluServis } from '@/lib/mesin';
 import { ambilFotoMeter } from '@/lib/sync';
 import { hitungLabaRugi, adalahPenjualan, penjualanTerealisasi, literPesanan } from '@/lib/labaRugi';
@@ -560,6 +561,10 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
 
   // Ringkasan: grafik omzet, produk terlaris, dan urutan antaran (yang paling lama menunggu di atas)
   const grafikOmzet = deretOmzet((pesananList || []).filter(adalahPenjualan), periode, rentang);
+  // Penjualan dibanding uang keluar (pengeluaran apa pun, tanpa uang yang masuk kembali seperti kasbon dikembalikan)
+  const uangKeluar = (p: { tipe_arus_kas?: string; kategori?: string }) => p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon';
+  const totalUangKeluar = filteredPengeluaran.filter(uangKeluar).reduce((a, p) => a + (p.nominal || 0), 0);
+  const grafikMasukKeluar = deretMasukKeluar((pesananList || []).filter(adalahPenjualan), (pengeluaranList || []).filter(uangKeluar), periode, rentang);
   const produkTerlaris = (() => {
     const peta = new Map<string, number>();
     filteredPesanan.filter(adalahPenjualan).forEach(p => (p.items || []).forEach(i => {
@@ -868,6 +873,32 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             </button>
           </section>
 
+          {/* 2b. PENJUALAN DIBANDING UANG KELUAR */}
+          {(() => {
+            const maks = Math.max(1, totalOmzet, totalUangKeluar);
+            const sisa = totalOmzet - totalUangKeluar;
+            return (
+              <section className="glass-card" aria-labelledby="judul-masuk-keluar-ringkas" style={{ padding: '18px' }}>
+                <h2 id="judul-masuk-keluar-ringkas" className="judul-ringkasan">Penjualan dan uang keluar {namaPeriode}</h2>
+                <div className="mk-baris">
+                  <span>Penjualan</span>
+                  <span className="mk-jalur" aria-hidden="true"><b className="mk-masuk" style={{ width: `${totalOmzet > 0 ? Math.max(1, (totalOmzet / maks) * 100) : 0}%` }} /></span>
+                  <strong>{AppStore.formatRupiah(totalOmzet)}</strong>
+                </div>
+                <div className="mk-baris">
+                  <span>Uang keluar</span>
+                  <span className="mk-jalur" aria-hidden="true"><b className="mk-keluar" style={{ width: `${totalUangKeluar > 0 ? Math.max(1, (totalUangKeluar / maks) * 100) : 0}%` }} /></span>
+                  <strong>{AppStore.formatRupiah(totalUangKeluar)}</strong>
+                </div>
+                <div className="mk-sisa">
+                  <span>{sisa < 0 ? 'Uang keluar lebih besar' : 'Sisa'}<small style={{ display: 'block', fontSize: '0.8rem', color: 'var(--text-muted)' }}>Penjualan dikurangi uang keluar, bukan laba bersih</small></span>
+                  <strong style={{ color: sisa < 0 ? 'var(--c-red)' : 'var(--c-green)' }}>{sisa < 0 ? '-' : ''}{AppStore.formatRupiah(Math.abs(sisa))}</strong>
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm" style={{ marginTop: '12px' }} onClick={() => { bukaTabDashboard('keuangan'); window.scrollTo(0, 0); }}>Lihat per hari dan per jenis</button>
+              </section>
+            );
+          })()}
+
           {/* 3. TARGET PENJUALAN */}
           <section className="glass-card" aria-labelledby="judul-target" style={{ padding: '18px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
@@ -1016,6 +1047,12 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           hitungShift={hitungBarisShift}
           fotoMeterList={fotoMeterList}
           onLihatFoto={lihatFoto}
+          grafik={<GrafikMasukKeluar
+            judul={grafikMasukKeluar.judul}
+            batang={grafikMasukKeluar.batang}
+            kunciSekarang={grafikMasukKeluar.batang.some(b => b.kunci === AppStore.tanggalHariIni()) ? AppStore.tanggalHariIni() : AppStore.tanggalHariIni().slice(0, 7)}
+            formatRupiah={(n) => AppStore.formatRupiah(n)}
+          />}
         />
       )}
 

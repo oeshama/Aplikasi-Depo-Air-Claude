@@ -34,6 +34,7 @@ interface Props {
   hitungShift: (s: ShiftKasir) => HitunganShift;
   fotoMeterList: FotoMeter[];
   onLihatFoto: (id: string, isi: { judul: string; gambar: string; info: string }) => void;
+  grafik?: React.ReactNode; // grafik penjualan dan uang keluar, paling atas
 }
 
 const PER_HALAMAN = 10;
@@ -45,7 +46,7 @@ export const namaSumberKas = (p: Pengeluaran): string => p.sumber_kas === 'kas_b
 const jenisDari = (p: Pengeluaran) => p.kategori || 'lain_lain';
 const namaJenis = (k: string) => LABEL_KATEGORI[k] || k.replace(/_/g, ' ');
 
-export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerkiraan, tunaiLangsung, setoranKurir, pengeluaran, shiftList, hitungShift, fotoMeterList, onLihatFoto }: Props) {
+export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerkiraan, tunaiLangsung, setoranKurir, pengeluaran, shiftList, hitungShift, fotoMeterList, onLihatFoto, grafik }: Props) {
   const [jenis, setJenis] = useState<string>('semua');
   const [tampilShift, setTampilShift] = useState<number>(PER_HALAMAN);
   const [tampilDaftar, setTampilDaftar] = useState<number>(PER_HALAMAN);
@@ -103,6 +104,7 @@ export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerk
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      {grafik}
       <div className="rincian-ringkasan">
         {laba && (
           <section className="glass-card" aria-labelledby="judul-laba">
@@ -145,7 +147,7 @@ export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerk
                   onClick={() => { pilihJenis(k); document.getElementById('daftar-pengeluaran')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
                   aria-label={`${namaJenis(k)} ${fmt(n)}, lihat daftarnya`}
                 >
-                  <span>{namaJenis(k)}</span><strong>{fmt(n)}</strong>
+                  <span>{namaJenis(k)}{totalKeluar > 0 && <small>{Math.round((n / totalKeluar) * 100)}%</small>}</span><strong>{fmt(n)}</strong>
                   <i aria-hidden="true"><b style={{ width: `${terbesar > 0 ? Math.max(2, (n / terbesar) * 100) : 0}%` }} /></i>
                 </button>
               ))}

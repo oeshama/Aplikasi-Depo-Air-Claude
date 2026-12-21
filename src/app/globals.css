@@ -958,3 +958,23 @@ button.kartu-angka { cursor: pointer; }
   .tab-tombol:nth-child(n+4) { grid-column: span 3; }
   .tab-angka { position: absolute; top: 4px; right: 4px; }
 }
+
+/* Grafik penjualan dan uang keluar: dua batang per hari, satu kotak ringkas di Ringkasan */
+.mk-legenda { display: flex; gap: 16px; margin: -4px 0 8px; font-size: 0.85rem; color: var(--text-2); }
+.mk-legenda span { display: inline-flex; align-items: center; gap: 6px; }
+.mk-legenda i { width: 10px; height: 10px; border-radius: 2px; }
+.mk-masuk { background: var(--c-sky); }
+.mk-keluar { background: #f08a4b; }
+[data-theme="light"] .mk-keluar { background: #e2621f; }
+.grafik-mk .mk-ruang { flex-direction: row; align-items: flex-end; justify-content: center; gap: 2px; }
+.mk-batang { flex: 1; max-width: 16px; border-radius: 3px 3px 0 0; opacity: 0.5; }
+.grafik-mk button[aria-pressed="true"] .mk-batang { opacity: 1; }
+.mk-baris { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 6px 0; font-size: 0.95rem; color: var(--text-2); }
+.mk-baris strong { color: var(--text-main); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-jalur { height: 12px; border-radius: 4px; background: var(--w-10); overflow: hidden; }
+.mk-jalur b { display: block; height: 100%; border-radius: 4px; }
+.mk-sisa { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--glass-border); font-size: 0.95rem; color: var(--text-2); }
+.mk-sisa strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.keluar-jenis small { margin-left: 6px; font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+.keluar-jenis button:not(:first-child) i b { opacity: 0.55; }
+@media (max-width: 400px) { .mk-baris { grid-template-columns: 82px minmax(0, 1fr); } .mk-baris strong { grid-column: 1 / -1; text-align: right; margin-top: -4px; } }

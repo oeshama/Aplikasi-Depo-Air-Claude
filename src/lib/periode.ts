@@ -165,3 +165,27 @@ export function deretOmzet(penjualan: { created_at: string; total_akhir?: number
   });
   return { judul, batang };
 }
+
+// ---------------------------------------------------------------------
+// Grafik penjualan dan uang keluar (bagian "Kas dan pengeluaran"). Pembagian waktunya sama dengan grafik omzet.
+
+export interface BatangMasukKeluar { kunci: string; label: string; judul: string; masuk: number; keluar: number }
+
+export function deretMasukKeluar(
+  penjualan: { created_at: string; total_akhir?: number }[],
+  keluar: { tanggal: string; nominal?: number }[],
+  periode: PeriodeFilter, r: Rentang | null, sekarang: Date = new Date()
+): { judul: string; batang: BatangMasukKeluar[] } {
+  const o = deretOmzet(penjualan, periode, r, sekarang);
+  const batang: BatangMasukKeluar[] = o.batang.map(b => ({ kunci: b.kunci, label: b.label, judul: b.judul, masuk: b.omzet, keluar: 0 }));
+  const peta = new Map(batang.map(b => [b.kunci, b]));
+  const perHari = batang.length > 0 && batang[0].kunci.length === 10;
+  const batas = r && jumlahHari(r) > 1 ? r : null;
+  keluar.forEach(p => {
+    if (!p.tanggal || (batas && !dalamRentang(p.tanggal, batas))) return;
+    const k = kunciTanggal(new Date(p.tanggal));
+    const b = peta.get(perHari ? k : k.slice(0, 7));
+    if (b) b.keluar += p.nominal || 0;
+  });
+  return { judul: o.judul.replace(/^Omzet/, 'Penjualan dan uang keluar'), batang };
+}
