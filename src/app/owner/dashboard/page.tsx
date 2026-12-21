@@ -12,9 +12,9 @@ import ExpenseReceiptModal from '@/components/ExpenseReceiptModal';
 import KartuTarget from '@/components/KartuTarget';
 import { rentangTerakhirSelesai } from '@/lib/laporan';
 import { PERIODE_TARGET, ambilTarget, aturTarget, persenCapaian, JenisTarget } from '@/lib/target';
-import { PeriodeFilter, dalamRentang, dasarTarget, deretMasukKeluar, deretOmzet, labelPeriode, rentangPembanding, rentangPeriode, teksTanggalPeriode } from '@/lib/periode';
+import { PeriodeFilter, dalamRentang, dasarTarget, deretMasukKeluar, labelPeriode, rentangPembanding, rentangPeriode, teksTanggalPeriode } from '@/lib/periode';
 import PilihPeriode from '@/components/PilihPeriode';
-import GrafikOmzet from '@/components/GrafikOmzet';
+import UangKeluarJenis from '@/components/UangKeluarJenis';
 import KasPengeluaran from '@/components/KasPengeluaran';
 import StafKasbon from '@/components/StafKasbon';
 import MesinServis from '@/components/MesinServis';
@@ -560,7 +560,6 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
   };
 
   // Ringkasan: grafik omzet, produk terlaris, dan urutan antaran (yang paling lama menunggu di atas)
-  const grafikOmzet = deretOmzet((pesananList || []).filter(adalahPenjualan), periode, rentang);
   // Penjualan dibanding uang keluar (pengeluaran apa pun, tanpa uang yang masuk kembali seperti kasbon dikembalikan)
   const uangKeluar = (p: { tipe_arus_kas?: string; kategori?: string }) => p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon';
   const totalUangKeluar = filteredPengeluaran.filter(uangKeluar).reduce((a, p) => a + (p.nominal || 0), 0);
@@ -873,7 +872,9 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             </button>
           </section>
 
-          {/* 2b. PENJUALAN DIBANDING UANG KELUAR */}
+          {/* 3. KOTAK 2x2 DI LAPTOP (satu kolom di HP): penjualan dan uang keluar, grafik per hari, target, uang keluar per jenis */}
+          <div className="bento-ringkasan">
+          {/* 3a. PENJUALAN DIBANDING UANG KELUAR */}
           {(() => {
             const maks = Math.max(1, totalOmzet, totalUangKeluar);
             const sisa = totalOmzet - totalUangKeluar;
@@ -899,7 +900,15 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             );
           })()}
 
-          {/* 3. TARGET PENJUALAN */}
+          {/* 3b. GRAFIK PENJUALAN DAN UANG KELUAR (menggantikan grafik omzet, batang birunya sama dengan omzet) */}
+          <GrafikMasukKeluar
+            judul={grafikMasukKeluar.judul}
+            batang={grafikMasukKeluar.batang}
+            kunciSekarang={grafikMasukKeluar.batang.some(b => b.kunci === AppStore.tanggalHariIni()) ? AppStore.tanggalHariIni() : AppStore.tanggalHariIni().slice(0, 7)}
+            formatRupiah={(n) => AppStore.formatRupiah(n)}
+          />
+
+          {/* 3c. TARGET PENJUALAN */}
           <section className="glass-card" aria-labelledby="judul-target" style={{ padding: '18px' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '14px' }}>
               <h2 id="judul-target" className="judul-ringkasan" style={{ margin: 0 }}><Target size={18} aria-hidden="true" color="var(--c-green)" /> Target penjualan {namaPeriode}</h2>
@@ -919,13 +928,14 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
             )}
           </section>
 
-          {/* 4. GRAFIK OMZET */}
-          <GrafikOmzet
-            judul={grafikOmzet.judul}
-            batang={grafikOmzet.batang}
-            kunciSekarang={grafikOmzet.batang.some(b => b.kunci === AppStore.tanggalHariIni()) ? AppStore.tanggalHariIni() : AppStore.tanggalHariIni().slice(0, 7)}
+          {/* 3d. UANG KELUAR PER JENIS (5 terbesar) */}
+          <UangKeluarJenis
+            namaPeriode={namaPeriode}
+            pengeluaran={filteredPengeluaran}
             formatRupiah={(n) => AppStore.formatRupiah(n)}
+            onLihat={() => { bukaTabDashboard('keuangan'); window.scrollTo(0, 0); }}
           />
+          </div>
 
           {/* 5. ANTARAN BELUM TERKIRIM (semua hari, tidak ikut periode) */}
           <section id="antaran-belum" className="glass-card" aria-labelledby="judul-antaran" style={{ padding: '18px', scrollMarginTop: '80px' }}>

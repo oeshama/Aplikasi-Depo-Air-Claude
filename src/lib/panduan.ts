@@ -395,7 +395,7 @@ export const TOPIK: Topik[] = [
     langkah: [
       'Buka "Dashboard Admin".',
       'Pilih periode di bagian atas: Hari ini, Minggu ini, Bulan ini, Tahun ini, Semua, atau "Pilih tanggal" untuk menentukan tanggalnya sendiri.',
-      'Lihat omzet, uang tunai, sisa air baku, capaian target, grafik omzet, dan antaran yang belum terkirim. Kotak "Perlu tindakan" muncul di paling atas kalau ada yang menunggu ditangani.',
+      'Lihat omzet, uang tunai, sisa air baku, penjualan dibanding uang keluar, capaian target, dan antaran yang belum terkirim. Kotak "Perlu tindakan" muncul di paling atas kalau ada yang menunggu ditangani.',
     ],
     tips: ['Admin hanya melihat. Pengaturan dan keuangan owner tidak terbuka untuk admin.'],
   },
@@ -620,7 +620,7 @@ export const TOPIK: Topik[] = [
       'Pilih periode di bagian atas: Hari ini, Minggu ini (Senin sampai Minggu), Bulan ini, Tahun ini, atau Semua. Untuk tanggal bebas tekan "Pilih tanggal", lalu isi "Dari tanggal" dan "Sampai tanggal". Semua angka di dashboard mengikuti pilihan ini.',
       'Kotak "Perlu tindakan" muncul di paling atas hanya kalau ada yang menunggu: antaran terlambat, setoran kasir, pesanan online baru, atau selisih kas. Tekan tombol di sebelah kanannya untuk langsung ke tempatnya. Stok air menipis punya peringatan sendiri.',
       'Empat angka utama: Omzet, Laba bersih, Uang tunai bersih, dan Sisa air baku. Omzet dan laba dibandingkan dengan periode sebelumnya sampai waktu yang sama, misalnya hari ini jam 10 dibandingkan dengan kemarin sampai jam 10.',
-      'Di bawahnya ada target omzet, galon, dan liter, lalu grafik omzet. Tekan salah satu batang grafik untuk melihat angkanya.',
+      'Di bawahnya ada empat kotak (berdampingan dua-dua di laptop): penjualan dan uang keluar, grafik penjualan dan uang keluar per hari, target omzet, galon, dan liter, lalu 5 jenis uang keluar terbesar. Tekan salah satu batang grafik untuk melihat angkanya.',
       'Kotak "Antaran belum terkirim" menampilkan 5 antaran yang paling lama menunggu. Tekan "Tampilkan lainnya" untuk semuanya. Di sini Anda bisa mengganti pengantar, menunda, atau mematikan alarm.',
       'Dashboard terbagi lima bagian, dan semuanya ada di menu: "Dashboard Owner" untuk Ringkasan, "Kas dan pengeluaran" di kelompok Keuangan, "Staf" serta "Mesin dan servis" di kelompok Toko, dan "Riwayat transaksi" di kelompok Riwayat paling bawah. Di HP, buka lewat tombol tiga garis di kanan atas.',
       'Tab "Ringkasan": kondisi usaha sekali pandang. Tab "Kas dan pengeluaran": laba bersih, uang keluar per jenis, tunai masuk, shift kasir, dan daftar pengeluaran. Tab "Staf": yang perlu dibayar ke staf dan piutang staf (kasbon). Tab "Mesin dan servis": meteran dan jadwal servis. Tab "Riwayat": daftar transaksi dan audit shift.',
