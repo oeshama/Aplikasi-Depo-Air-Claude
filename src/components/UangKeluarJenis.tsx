@@ -3,17 +3,19 @@
 import React from 'react';
 import { LABEL_KATEGORI } from '@/lib/laporan';
 import { Pengeluaran } from '@/lib/types';
+import UangKeluarTerakhir from './UangKeluarTerakhir';
 
 interface Props {
   namaPeriode: string;
   pengeluaran: Pengeluaran[]; // sudah disaring sesuai periode
+  semuaPengeluaran: Pengeluaran[]; // untuk keterangan uang keluar terakhir saat periode kosong
   formatRupiah: (n: number) => string;
   onLihat: () => void;        // membuka bagian Kas dan pengeluaran
   batas?: number;
 }
 
 // Ringkasan uang keluar per jenis untuk halaman Ringkasan: jenis terbesar saja, daftar lengkapnya di "Kas dan pengeluaran"
-export default function UangKeluarJenis({ namaPeriode, pengeluaran, formatRupiah, onLihat, batas = 5 }: Props) {
+export default function UangKeluarJenis({ namaPeriode, pengeluaran, semuaPengeluaran, formatRupiah, onLihat, batas = 5 }: Props) {
   const keluar = pengeluaran.filter(p => p.tipe_arus_kas !== 'masuk' && p.kategori !== 'pengembalian_kasbon');
   const total = keluar.reduce((a, p) => a + (p.nominal || 0), 0);
   const peta = new Map<string, number>();
@@ -28,7 +30,7 @@ export default function UangKeluarJenis({ namaPeriode, pengeluaran, formatRupiah
     <section className="glass-card" aria-labelledby="judul-keluar-jenis-ringkas" style={{ padding: '18px' }}>
       <h2 id="judul-keluar-jenis-ringkas" className="judul-ringkasan">Uang keluar per jenis {namaPeriode}</h2>
       {tampil.length === 0 ? (
-        <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.95rem' }}>Belum ada uang keluar pada periode ini.</p>
+        <UangKeluarTerakhir semua={semuaPengeluaran} formatRupiah={formatRupiah} />
       ) : (
         <div className="keluar-jenis">
           {tampil.map(([k, n]) => (

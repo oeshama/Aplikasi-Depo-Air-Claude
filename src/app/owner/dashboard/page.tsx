@@ -932,6 +932,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
           <UangKeluarJenis
             namaPeriode={namaPeriode}
             pengeluaran={filteredPengeluaran}
+            semuaPengeluaran={pengeluaranList || []}
             formatRupiah={(n) => AppStore.formatRupiah(n)}
             onLihat={() => { bukaTabDashboard('keuangan'); window.scrollTo(0, 0); }}
           />
@@ -1047,6 +1048,7 @@ Pelanggan sudah membayar ${AppStore.formatRupiah(hasil.perluKembalikan)}. Kembal
       {activeTab === 'keuangan' && (
         <KasPengeluaran
           namaPeriode={namaPeriode}
+          semuaPengeluaran={pengeluaranList || []}
           laba={currentUser?.role === 'admin' ? null : lr}
           hppPerLiter={hppPerLiter}
           hppPerkiraan={isHppEstimated}

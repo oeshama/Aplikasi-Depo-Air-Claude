@@ -7,6 +7,7 @@ import { LABEL_KATEGORI } from '@/lib/laporan';
 import { HasilLabaRugi, adalahBiaya } from '@/lib/labaRugi';
 import { FotoMeter, Pengeluaran, ShiftKasir } from '@/lib/types';
 import { ChevronDown } from 'lucide-react';
+import UangKeluarTerakhir from './UangKeluarTerakhir';
 
 // Isi tab "Kas dan pengeluaran" di dashboard: untung rugi, tunai masuk, uang keluar per jenis, shift kasir, dan daftar pengeluaran.
 // Semua mengikuti periode yang dipilih di atas halaman. Uang yang ada sekarang dilihat di Keuangan Owner, bukan di sini.
@@ -35,6 +36,7 @@ interface Props {
   fotoMeterList: FotoMeter[];
   onLihatFoto: (id: string, isi: { judul: string; gambar: string; info: string }) => void;
   grafik?: React.ReactNode; // grafik penjualan dan uang keluar, paling atas
+  semuaPengeluaran?: Pengeluaran[]; // untuk keterangan uang keluar terakhir saat periode kosong
 }
 
 const PER_HALAMAN = 10;
@@ -46,7 +48,7 @@ export const namaSumberKas = (p: Pengeluaran): string => p.sumber_kas === 'kas_b
 const jenisDari = (p: Pengeluaran) => p.kategori || 'lain_lain';
 const namaJenis = (k: string) => LABEL_KATEGORI[k] || k.replace(/_/g, ' ');
 
-export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerkiraan, tunaiLangsung, setoranKurir, pengeluaran, shiftList, hitungShift, fotoMeterList, onLihatFoto, grafik }: Props) {
+export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerkiraan, tunaiLangsung, setoranKurir, pengeluaran, shiftList, hitungShift, fotoMeterList, onLihatFoto, grafik, semuaPengeluaran }: Props) {
   const [jenis, setJenis] = useState<string>('semua');
   const [tampilShift, setTampilShift] = useState<number>(PER_HALAMAN);
   const [tampilDaftar, setTampilDaftar] = useState<number>(PER_HALAMAN);
@@ -137,7 +139,7 @@ export default function KasPengeluaran({ namaPeriode, laba, hppPerLiter, hppPerk
           <h2 id="judul-keluar" className="angka-judul">Uang keluar {namaPeriode}</h2>
           <div className="keu-total">{fmt(totalKeluar)}</div>
           {perJenis.length === 0 ? (
-            <p>Belum ada uang keluar.</p>
+            semuaPengeluaran ? <UangKeluarTerakhir semua={semuaPengeluaran} formatRupiah={fmt} /> : <p>Belum ada uang keluar.</p>
           ) : (
             <div className="keluar-jenis">
               {perJenis.map(([k, n]) => (
